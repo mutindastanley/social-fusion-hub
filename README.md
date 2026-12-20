@@ -21,8 +21,6 @@ Social Fusion Hub is a dual-purpose digital platform. Businesses use it to creat
 
 It's a full-stack app: a **React** frontend talking to a **Node.js / Express** API backed by **MongoDB**.
 
-![Dashboard after login](docs/dashboard.png)
-
 ## Features
 
 - **Account sign-up and login** with passwords hashed using bcrypt and sessions secured with JSON Web Tokens (JWT)
@@ -104,7 +102,7 @@ social-fusion-hub/
 ├── server/
 │   ├── server.js        # Express API, auth and uploads
 │   └── .env.example     # Environment variable template
-└── docs/                # Wireframes and screenshots
+└── docs/                # Wireframes
 ```
 
 ## Design
