@@ -48,6 +48,14 @@ body, html {
   color: #3498DB; /* Highlight color on hover */
 }
 
+.nav-list li .nav-soon {
+  color: #ECF0F1;
+  font-weight: bold;
+  font-size: 20px;
+  opacity: 0.6;
+  cursor: default;
+}
+
 .nav-list li a.active {
   border-bottom: 3px solid #3498DB; /* Bolder highlight for active link */
 }

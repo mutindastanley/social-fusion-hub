@@ -50,10 +50,10 @@ function Create() {
       <div className="content-wrapper">
         <nav className="create-nav">
           <ul>
-            <li onClick={() => navigate('/')}>
+            <li onClick={() => navigate('/Homepage')}>
               <span className="icon">🏠</span> Home
             </li>
-            <li onClick={() => navigate('/posts')}>
+            <li className="inactive">
               <span className="icon">📝</span> Posts
             </li>
             <li className="inactive">
@@ -62,7 +62,7 @@ function Create() {
             <li className="inactive">
               <span className="icon">📊</span> Analytics
             </li>
-            <li onClick={() => navigate('/')}>
+            <li onClick={() => navigate('/Homepage')}>
               <span className="icon">📅</span> Back to Calendar
             </li>
             <li className="channels-section">

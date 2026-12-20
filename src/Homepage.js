@@ -15,7 +15,7 @@ const Homepage = () => {
   const [editingProfile, setEditingProfile] = useState(false);
 
   // Social media connection state
-  const [connectedAccounts, setConnectedAccounts] = useState({
+  const [connectedAccounts] = useState({
     facebook: false,
     twitter: false,
     instagram: false,
@@ -91,16 +91,16 @@ const Homepage = () => {
         <nav>
           <ul className="nav-list">
             <li>
-              <Link to="/create">Create</Link> {/* Update the link to use the Link component */}
+              <Link to="/create">Create</Link>
             </li>
             <li>
-              <a href="#" className="active">Publish</a>
+              <Link to="/Homepage" className="active">Publish</Link>
             </li>
             <li>
-              <a href="#">Analyze</a>
+              <span className="nav-soon" title="Coming soon">Analyze</span>
             </li>
             <li>
-              <a href="#">Engage</a>
+              <span className="nav-soon" title="Coming soon">Engage</span>
             </li>
           </ul>
         </nav>

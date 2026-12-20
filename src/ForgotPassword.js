@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import './ForgotPassword.css';
 
 function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -34,7 +35,6 @@ function ForgotPassword() {
       <Link to="/Login">Take me back to login</Link>
     </div>
   );
-
 }
 
 export default ForgotPassword;
