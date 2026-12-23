@@ -51,11 +51,15 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     }
   };
 
+  const readUser = async (req) => {
+    const sid = readSession(req);
+    const session = sid && await Session.findById(sid).populate('user');
+    return session ? session.user : null;
+  };
+
   const requireAuth = async (req, res, next) => {
     try {
-      const sid = readSession(req);
-      const session = sid && await Session.findById(sid).populate('user');
-      req.user = session && session.user;
+      req.user = await readUser(req);
     } catch (error) {
       return next(error);
     }
@@ -151,5 +155,5 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     }
   });
 
-  return { router, requireAuth };
+  return { router, readUser, requireAuth };
 };

@@ -4,10 +4,12 @@ const fs = require('fs');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
+const sharp = require('sharp');
 const { Post } = require('./models');
 
 const CHANNELS = ['facebook', 'instagram']; // keep in sync with src/channels.js
 const INSTAGRAM_CAPTION_MAX = 2200;
+const IMAGE_WIDTH_MAX = 1440; // the widest image Instagram accepts
 const CAPTION_MAX = 5000;
 const MAX_IMAGES = 4;
 const MAX_FILE_MB = 200; // keep in sync with src/pages/PostEditor.js
@@ -18,7 +20,6 @@ const detectType = (head) => {
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
   if (ascii(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
-  if (head.readUInt32BE(0) === 0x1a45dfa3) return 'video/webm';
   if (ascii(4, 8) === 'ftyp') {
     const brand = ascii(8, 12);
     if (brand === 'qt  ') return 'video/quicktime';
@@ -51,10 +52,16 @@ const publicPost = (post) => ({
     name: item.name,
   })),
   scheduledAt: post.scheduledAt || null,
+  results: post.deliveries.map(({ channel, state, error, url }) => ({ channel, state, error, url })),
   updatedAt: post.updatedAt,
 });
 
 class BadRequest extends Error {}
+class Locked extends Error {}
+
+const publishedChannels = (post) => (
+  post.deliveries.filter(({ state }) => state === 'published').map(({ channel }) => channel)
+);
 
 // Turns the form fields into post values, or throws BadRequest with a message for the user.
 // Fields that were not sent keep the value the post already has.
@@ -106,6 +113,16 @@ const checkPlanned = (fields, media) => {
       if (caption.length > INSTAGRAM_CAPTION_MAX) {
         throw new BadRequest(`Instagram: the caption can be up to ${INSTAGRAM_CAPTION_MAX} characters`);
       }
+      if ((caption.match(/#[^\s#]+/g) || []).length > 30) {
+        throw new BadRequest('Instagram: use up to 30 hashtags');
+      }
+      media.filter(({ width }) => width).forEach(({ width, height }) => {
+        if (width < 320) throw new BadRequest('Instagram: images must be at least 320 pixels wide');
+        // A little slack, because resizing rounds to whole pixels
+        if (width / height < 0.795 || width / height > 1.92) {
+          throw new BadRequest('Instagram: images can\'t be taller than 4:5 or wider than 1.91:1. Crop the image');
+        }
+      });
     }
     if (!caption.trim() && !media.length) {
       throw new BadRequest('Add a caption, an image or a video');
@@ -113,7 +130,24 @@ const checkPlanned = (fields, media) => {
   });
 };
 
-module.exports = function createPosts({ requireAuth, uploadsDir }) {
+// Instagram only takes JPEG, so every image is stored as one. This also turns photos the
+// right way up and drops hidden details such as where they were taken.
+const prepareImage = async (file) => {
+  try {
+    const { data, info } = await sharp(file)
+      .rotate()
+      .flatten({ background: '#fff' })
+      .resize({ width: IMAGE_WIDTH_MAX, withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer({ resolveWithObject: true });
+    await fs.promises.writeFile(file, data);
+    return { mime: 'image/jpeg', width: info.width, height: info.height };
+  } catch (error) {
+    throw new BadRequest('That image could not be read. Try a different file');
+  }
+};
+
+module.exports = function createPosts({ requireAuth, uploadsDir, secrets }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 
   const upload = multer({
@@ -144,8 +178,9 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
   const describeFiles = async (files) => {
     const media = await Promise.all(files.map(async (file) => {
       const mime = await readType(file.path);
-      if (!mime) throw new BadRequest('Use JPG, PNG or WebP images, or MP4, MOV or WebM video');
-      return { file: file.filename, mime, name: file.originalname };
+      if (!mime) throw new BadRequest('Use JPG, PNG or WebP images, or MP4 or MOV video');
+      const details = mime.startsWith('image/') ? await prepareImage(file.path) : { mime };
+      return { file: file.filename, name: file.originalname, ...details };
     }));
     if (media.length > 1 && media.some((item) => item.mime.startsWith('video/'))) {
       throw new BadRequest(`Add up to ${MAX_IMAGES} images or one video`);
@@ -169,14 +204,28 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
     const files = req.files || [];
     try {
       const post = req.post || new Post({ user: req.user._id });
+      if (post.status === 'publishing') throw new Locked('This post is being sent, so it can\'t be changed');
+      if (post.status === 'published') throw new Locked('This post has been published, so it can\'t be changed');
       const fields = parseFields(req.body, post);
+      // After a partial failure, channels that worked stay as they are and are never sent again
+      const done = publishedChannels(post);
+      const remaining = fields.channels.filter((channel) => !done.includes(channel));
+      if (done.length && !remaining.length) throw new BadRequest('Select a channel that hasn\'t been sent yet');
       const added = await describeFiles(files);
       const replaceMedia = added.length > 0 || req.body.removeMedia === 'true';
       const oldFiles = replaceMedia ? post.media.map((item) => item.file) : [];
       const media = replaceMedia ? added : post.media;
-      checkPlanned(fields, media);
+      checkPlanned({ ...fields, channels: remaining }, media);
 
-      post.set({ ...fields, media });
+      post.set({ ...fields, media, channels: [...done, ...remaining] });
+      if (fields.status !== 'failed') {
+        const planned = fields.status === 'planned';
+        post.deliveries = [
+          ...post.deliveries.filter(({ state }) => state === 'published'),
+          ...(planned ? remaining.map((channel) => ({ channel })) : []),
+        ];
+        post.nextRunAt = planned ? fields.scheduledAt : undefined;
+      }
       const isNew = post.isNew;
       await post.save();
       await removeFiles(oldFiles);
@@ -184,6 +233,7 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
     } catch (error) {
       await removeFiles(files.map((file) => file.filename));
       if (error instanceof BadRequest) return res.status(400).json({ message: error.message });
+      if (error instanceof Locked) return res.status(409).json({ message: error.message });
       if (['VersionError', 'DocumentNotFoundError'].includes(error.name)) {
         return res.status(409).json({ message: 'This post was changed somewhere else. Reload it and try again' });
       }
@@ -209,17 +259,16 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
 
   router.delete('/posts/:id', findOwn, async (req, res, next) => {
     try {
-      const deleted = await Post.findOneAndDelete({ _id: req.post._id });
-      if (deleted) await removeFiles(deleted.media.map((item) => item.file));
+      const deleted = await Post.findOneAndDelete({ _id: req.post._id, status: { $ne: 'publishing' } });
+      if (!deleted) return res.status(409).json({ message: 'This post is being sent. Try again in a few minutes' });
+      await removeFiles(deleted.media.map((item) => item.file));
       res.json({ message: 'Post deleted' });
     } catch (error) {
       next(error);
     }
   });
 
-  router.get('/posts/:id/media/:index', findOwn, (req, res, next) => {
-    const item = /^\d$/.test(req.params.index) && req.post.media[Number(req.params.index)];
-    if (!item) return res.status(404).json({ message: 'File not found' });
+  const sendMedia = (item, res, next) => {
     res.set({
       'Content-Type': item.mime,
       'X-Content-Type-Options': 'nosniff',
@@ -228,6 +277,29 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
     res.sendFile(item.file, { root: uploadsDir }, (error) => {
       if (error && !res.headersSent) next(error);
     });
+  };
+
+  const itemAt = (post, index) => (/^\d$/.test(index) ? post.media[Number(index)] : undefined);
+
+  router.get('/posts/:id/media/:index', findOwn, (req, res, next) => {
+    const item = itemAt(req.post, req.params.index);
+    if (!item) return res.status(404).json({ message: 'File not found' });
+    sendMedia(item, res, next);
+  });
+
+  // Instagram collects media from here. It can't log in, so the link itself is signed and expires.
+  router.get('/media/:id/:index/:expires/:signature', async (req, res, next) => {
+    try {
+      const { id, index, expires, signature } = req.params;
+      const post = mongoose.isValidObjectId(id) && await Post.findById(id);
+      const item = post && itemAt(post, index);
+      if (!item || !secrets.isValidLink(item.file, expires, signature)) {
+        return res.status(404).json({ message: 'File not found' });
+      }
+      sendMedia(item, res, next);
+    } catch (error) {
+      next(error);
+    }
   });
 
   return router;

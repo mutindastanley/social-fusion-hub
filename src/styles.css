@@ -94,6 +94,7 @@ label.button { cursor: pointer; }
   width: 1px;
 }
 .visually-hidden:focus-visible + .button { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.form-body { display: grid; gap: 20px; }
 fieldset { border: 0; min-width: 0; padding: 0; }
 legend { margin-bottom: 6px; padding: 0; }
 input, select, textarea {
@@ -196,7 +197,9 @@ details .field { margin-top: 12px; }
 .channel-instagram { background: #fbeaf3; color: var(--instagram); }
 .status-planned { background: #e5f5ec; color: var(--green); }
 .status-draft { background: #efeff5; color: #4b4862; }
-.status-missed { background: #fdedef; color: var(--red); }
+.status-failed { background: #fdedef; color: var(--red); }
+.status-published, .status-publishing { background: var(--indigo-soft); color: var(--indigo); }
+.channel-state { align-items: center; display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: flex-end; }
 .media-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); width: 100%; }
 .media-grid img { aspect-ratio: 1; border-radius: 10px; object-fit: cover; width: 100%; }
 .media-grid video { border-radius: 10px; grid-column: 1 / -1; max-height: 320px; width: 100%; }

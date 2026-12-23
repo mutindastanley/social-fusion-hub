@@ -8,6 +8,7 @@ const user = { email: 'a@example.com', businessName: 'Test Shop', contactEmail: 
 const open = (path, me) => {
   window.history.pushState({}, '', path);
   global.fetch = jest.fn((url) => {
+    if (url === '/api/channels') return reply(200, { available: true, canReachMedia: true, connected: [], pages: [] });
     if (url !== '/api/me') return reply(200, { posts: [] });
     return me ? reply(200, { user: me }) : reply(401, { message: 'Please log in to continue' });
   });
@@ -29,6 +30,7 @@ test('a logged-in business goes straight to its home page', async () => {
   open('/', user);
   expect(await screen.findByText('Test Shop')).toBeInTheDocument();
   expect(await screen.findByText('Nothing planned yet.')).toBeInTheDocument();
+  expect(await screen.findByText('Open channels')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/home');
 });
 
@@ -42,7 +44,11 @@ test('times are entered and shown in the business time zone', () => {
   expect(today('Africa/Nairobi').format('HH:mm')).toBe('00:00');
 });
 
-test('a planned post whose time has passed is shown as not sent', () => {
-  expect(statusOf({ status: 'planned', scheduledAt: '2020-01-01T00:00:00Z' }).label).toBe('Not sent');
+test('a post shows what happened to it', () => {
+  const failed = (...states) => ({ status: 'failed', results: states.map((state) => ({ state })) });
+  expect(statusOf({ status: 'planned', scheduledAt: '2020-01-01T00:00:00Z' }).label).toBe('Sending');
+  expect(statusOf(failed('failed')).label).toBe('Not sent');
+  expect(statusOf(failed('published', 'failed')).label).toBe('Partly sent');
+  expect(statusOf({ status: 'published' }).label).toBe('Published');
   expect(statusOf({ status: 'planned', scheduledAt: '2099-01-01T00:00:00Z' }).label).toBe('Planned');
 });

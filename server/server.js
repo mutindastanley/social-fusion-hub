@@ -4,6 +4,9 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const mongoose = require('mongoose');
 const path = require('path');
 const createApp = require('./app');
+const createMeta = require('./meta');
+const createPublisher = require('./publisher');
+const createSecrets = require('./secrets');
 const addSocialLogin = require('./socialLogin');
 
 const {
@@ -12,6 +15,10 @@ const {
   JWT_SECRET,
   SESSION_SECRET,
   NODE_ENV,
+  PUBLIC_URL,
+  META_APP_ID,
+  META_APP_SECRET,
+  META_CONFIG_ID,
 } = process.env;
 
 if (!JWT_SECRET || !SESSION_SECRET) {
@@ -19,9 +26,21 @@ if (!JWT_SECRET || !SESSION_SECRET) {
   process.exit(1);
 }
 
+const PUBLISH_EVERY = 15 * 1000;
+const uploadsDir = path.join(__dirname, 'uploads');
+const publicUrl = (PUBLIC_URL || '').replace(/\/+$/, '');
+const meta = createMeta({ appId: META_APP_ID, appSecret: META_APP_SECRET, configId: META_CONFIG_ID });
+const secrets = createSecrets(JWT_SECRET);
+const publishDuePosts = createPublisher({ meta, secrets, uploadsDir, publicUrl });
+
 const app = createApp({
   jwtSecret: JWT_SECRET,
-  uploadsDir: path.join(__dirname, 'uploads'),
+  uploadsDir,
+  meta,
+  secrets,
+  publicUrl,
+  apiUrl: publicUrl || `http://localhost:${PORT}`,
+  siteUrl: publicUrl || 'http://localhost:3000',
   production: NODE_ENV === 'production',
   setup: addSocialLogin,
 });
@@ -31,6 +50,9 @@ mongoose.connect(MONGODB_URI)
   .then(() => {
     console.log('Connected to MongoDB');
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+    setInterval(() => {
+      publishDuePosts().catch((err) => console.error('Publisher failed:', err.message));
+    }, PUBLISH_EVERY);
   })
   .catch((err) => {
     console.error('Could not connect to MongoDB:', err.message);

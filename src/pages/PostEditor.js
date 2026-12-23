@@ -2,17 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
-import { availableChannels } from '../channels';
+import allChannels, { availableChannels } from '../channels';
 import { ErrorText, Notice } from '../components/ui';
 import { fromInput, statusOf, toInput } from '../posts';
 
 const MAX_IMAGES = 4;
 const MAX_FILE_MB = 200; // keep in sync with server/posts.js
 const INSTAGRAM_CAPTION_MAX = 2200; // keep in sync with server/posts.js
-const ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
+const ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime';
 
 // Some browsers leave the type empty, so fall back to the file name
-const typeOf = (file) => (file.type || (/\.(mp4|m4v|mov|webm)$/i.test(file.name) ? 'video/' : 'image/')).split('/')[0];
+const typeOf = (file) => (file.type || (/\.(mp4|m4v|mov)$/i.test(file.name) ? 'video/' : 'image/')).split('/')[0];
 
 const checkFiles = (files) => {
   if (files.some((file) => file.size > MAX_FILE_MB * 1024 * 1024)) return `Files can be up to ${MAX_FILE_MB} MB`;
@@ -108,8 +108,14 @@ function PostEditor() {
     }
   };
 
+  const results = post ? post.results.filter(({ state, error: problem }) => state !== 'waiting' || problem) : [];
+  const sent = results.filter(({ state }) => state === 'published').map(({ channel }) => channel);
+
   const remove = async () => {
-    if (!window.confirm('Delete this post? This can\'t be undone.')) return;
+    const question = sent.length
+      ? 'Remove this post from the app? It stays on the channels where it was published.'
+      : 'Delete this post? This can\'t be undone.';
+    if (!window.confirm(question)) return;
     setBusy('delete');
     setError('');
     try {
@@ -125,14 +131,29 @@ function PostEditor() {
   if (id && !post) return <ErrorText>{error}</ErrorText>;
 
   const status = post && statusOf(post);
+  const locked = Boolean(post) && ['published', 'publishing'].includes(post.status);
 
   return (
     <>
       <header className="page-head">
-        <h1>{id ? 'Edit post' : 'Create post'}</h1>
+        <h1>{locked ? 'Post' : (id && 'Edit post') || 'Create post'}</h1>
         {status && <span className={`status status-${status.id}`}>{status.label}</span>}
       </header>
-      <Notice />
+      {!locked && channels.length > 0 && <Notice ids={channels.filter((channel) => !sent.includes(channel))} />}
+      {results.length > 0 && (
+        <ul className="card stack plain" aria-label="Results">
+          {results.map(({ channel, state, error: problem, url }) => (
+            <li key={channel}>
+              <strong>{allChannels.find((item) => item.id === channel).name}: </strong>
+              {state === 'published' && <span className="success">Published </span>}
+              {state === 'published' && url && <a href={url} target="_blank" rel="noreferrer">View post</a>}
+              {state === 'waiting' && `Trying again soon. ${problem}`}
+              {state === 'sending' && 'Sending...'}
+              {state === 'failed' && <span className="danger">{problem}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       <form
         className="card form"
         onSubmit={(event) => {
@@ -140,6 +161,7 @@ function PostEditor() {
           save('planned');
         }}
       >
+        <fieldset className="form-body" disabled={locked}>
         <fieldset>
           <legend>Channels</legend>
           <div className="chips">
@@ -149,6 +171,7 @@ function PostEditor() {
                 type="button"
                 className="chip"
                 aria-pressed={channels.includes(channel)}
+                disabled={sent.includes(channel)}
                 onClick={() => toggleChannel(channel)}
               >
                 {name}
@@ -177,13 +200,15 @@ function PostEditor() {
             onChange={chooseFiles}
             aria-describedby="media-hint"
           />
-          <label htmlFor="media" className="button button-quiet">
-            {media.length > 0 ? 'Replace images or video' : 'Choose images or video'}
-          </label>
+          {!locked && (
+            <label htmlFor="media" className="button button-quiet">
+              {media.length > 0 ? 'Replace images or video' : 'Choose images or video'}
+            </label>
+          )}
           <small id="media-hint" className="muted">
             Up to {MAX_IMAGES} images or one video, {MAX_FILE_MB} MB each
           </small>
-          {media.length > 0 && (
+          {media.length > 0 && !locked && (
             <button type="button" className="link" onClick={clearMedia}>Remove media</button>
           )}
         </div>
@@ -221,16 +246,21 @@ function PostEditor() {
           <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           <small className="muted">Time zone: {user.timezone}</small>
         </div>
+        </fieldset>
 
         <ErrorText>{error}</ErrorText>
         <div className="actions">
-          <button type="submit" className="button" disabled={Boolean(busy)}>
-            {busy === 'planned' ? 'Saving...' : 'Add to calendar'}
-          </button>
-          <button type="button" className="button button-quiet" disabled={Boolean(busy)} onClick={() => save('draft')}>
-            {busy === 'draft' ? 'Saving...' : 'Save as draft'}
-          </button>
-          {id && (
+          {!locked && (
+            <>
+              <button type="submit" className="button" disabled={Boolean(busy)}>
+                {busy === 'planned' ? 'Saving...' : 'Add to calendar'}
+              </button>
+              <button type="button" className="button button-quiet" disabled={Boolean(busy)} onClick={() => save('draft')}>
+                {busy === 'draft' ? 'Saving...' : 'Save as draft'}
+              </button>
+            </>
+          )}
+          {id && post.status !== 'publishing' && (
             <button type="button" className="link danger" disabled={Boolean(busy)} onClick={remove}>Delete post</button>
           )}
         </div>

@@ -3,9 +3,12 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const createAuth = require('./auth');
+const createChannels = require('./channels');
 const createPosts = require('./posts');
 
-module.exports = function createApp({ jwtSecret, uploadsDir, production = false, authLimit, setup }) {
+module.exports = function createApp({
+  jwtSecret, uploadsDir, meta, secrets, publicUrl, apiUrl, siteUrl, production = false, authLimit, setup,
+}) {
   const app = express();
   app.disable('x-powered-by');
   // One proxy sits in front of the app when hosted, so rate limits see the visitor's address
@@ -17,7 +20,12 @@ module.exports = function createApp({ jwtSecret, uploadsDir, production = false,
 
   const auth = createAuth({ jwtSecret, secureCookies: production, authLimit });
   app.use('/api', auth.router);
-  app.use('/api', createPosts({ requireAuth: auth.requireAuth, uploadsDir }));
+  app.use('/api', createChannels({
+    auth, meta, secrets, jwtSecret, apiUrl, siteUrl, canReachMedia: Boolean(publicUrl),
+  }));
+  app.use('/api', createPosts({ requireAuth: auth.requireAuth, uploadsDir, secrets }));
+  // A free monitor can call this every few minutes so the host doesn't put the server to sleep
+  app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', (req, res) => res.status(404).json({ message: 'Not found' }));
 
   // When the website has been built, serve it from the same address as the API

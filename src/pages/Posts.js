@@ -7,7 +7,8 @@ const filters = [
   { id: 'all', label: 'All' },
   { id: 'planned', label: 'Planned' },
   { id: 'draft', label: 'Drafts' },
-  { id: 'missed', label: 'Not sent' },
+  { id: 'published', label: 'Published' },
+  { id: 'failed', label: 'Not sent' },
 ];
 
 function Posts() {

@@ -19,7 +19,7 @@
 
 The goal of Social Fusion Hub is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
 
-**Current state:** businesses can create an account, write posts with images or a video, and plan them on a saved calendar. Posts are not sent to Facebook or Instagram yet. Student features come in a later release. See [Project status](#project-status) for details.
+**Current state:** businesses can create an account, write posts with images or a video, and plan them on a saved calendar. The app can send them to a Facebook Page and Instagram, but this has only been tested against a stand-in for Meta, not with real accounts. Student features come in a later release. See [Project status](#project-status) for details.
 
 It's a full-stack app: a **React** frontend talking to a **Node.js / Express** API backed by **MongoDB**.
 
@@ -38,18 +38,19 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 - **Business accounts**: sign up, log in, sign out and edit the profile. App pages require login, and sessions are kept in a cookie that page scripts cannot read
 - **Posts**: a caption, an optional caption per channel, up to 4 images or one video (200 MB each), saved as a draft or planned for a date and time
 - **Calendar**: week and month views, saved in the database and shown in the business's time zone
+- **Channels**: connect a Facebook Page and its linked Instagram account. Access tokens are stored encrypted
+- **Publishing**: planned posts are sent at their time, with retries, clear errors and protection against sending twice. Needs a Meta app: see [the setup guide](docs/meta-setup.md)
 - **Checks before planning**: for example, Instagram posts need an image or video and a caption of 2,200 characters at most
 
 ### Not built yet
 
-- **Publishing**: planned posts are not sent anywhere. Once their time passes, they are shown as "Not sent".
-- **Connecting accounts**: the Channels page only lists what is planned.
 - **Password reset**: the page explains that reset emails are not available yet.
 - **Social login**: the server has Passport.js routes, enabled when their keys are set, but they do not create accounts and the app does not link to them.
 - **Student community, campaigns and analytics**: planned for later releases.
 
 ### Known limitations
 
+- Instagram posts can only be sent once the app is online, because Instagram collects media from a public address.
 - Media is stored on the server's own disk. Move it to file storage before hosting on a service that clears its disk.
 - Run this project locally only until password reset and media storage are in place.
 
@@ -66,7 +67,7 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18 or newer
+- [Node.js](https://nodejs.org/) 20 or newer
 - [MongoDB](https://www.mongodb.com/try/download/community) running locally, or a MongoDB Atlas connection string
 
 ### 1. Clone the repo
@@ -89,7 +90,7 @@ cd server && npm install && cd ..   # backend
 cp server/.env.example server/.env
 ```
 
-Open `server/.env` and set at least `JWT_SECRET`, `SESSION_SECRET` and `MONGODB_URI`. Social login keys are optional.
+Open `server/.env` and set at least `JWT_SECRET`, `SESSION_SECRET` and `MONGODB_URI`. Social login keys are optional. To publish to Facebook and Instagram, follow [the setup guide](docs/meta-setup.md).
 
 ### 4. Run it
 
@@ -114,7 +115,7 @@ npm --prefix server test # API, uses a temporary database on local MongoDB
 
 ## API endpoints
 
-All endpoints except sign-up, login and logout require a logged-in session.
+All of these except sign-up, login and logout require a logged-in session.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -125,6 +126,10 @@ All endpoints except sign-up, login and logout require a logged-in session.
 | GET, POST | `/api/posts` | List posts, or create one |
 | GET, PATCH, DELETE | `/api/posts/:id` | Read, update or delete a post |
 | GET | `/api/posts/:id/media/:index` | Read a post's image or video |
+| GET | `/api/channels` | List connected channels |
+| POST | `/api/channels/meta/start` | Get the Facebook login address |
+| POST | `/api/channels/meta/page` | Choose a Page when there are several |
+| DELETE | `/api/channels/:channel` | Disconnect a channel |
 
 ## Project structure
 
@@ -142,6 +147,10 @@ social-fusion-hub/
 │   ├── app.js           # Express app
 │   ├── auth.js          # Accounts and profile
 │   ├── posts.js         # Posts and media
+│   ├── channels.js      # Connecting Facebook and Instagram
+│   ├── meta.js          # Calls to Meta's Graph API
+│   ├── publisher.js     # Sends planned posts at their time
+│   ├── secrets.js       # Token encryption and signed media links
 │   ├── models.js        # Database models
 │   ├── socialLogin.js   # Social login routes (not used yet)
 │   ├── test/            # API tests
@@ -163,8 +172,9 @@ The UI started from wireframes for the key screens:
 - [x] Accounts, profile and login-protected pages
 - [x] Create, edit and plan posts
 - [x] Saved calendar
-- [ ] Connect Facebook Pages and Instagram
-- [ ] Publish planned posts on time, with retries and clear errors
+- [x] Connect Facebook Pages and Instagram
+- [x] Publish planned posts on time, with retries and clear errors
+- [ ] Test with a real Page and Instagram account
 - [ ] Password reset emails
 - [ ] Hosted media storage and a live demo
 

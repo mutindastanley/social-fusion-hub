@@ -6,24 +6,30 @@ const mongoose = require('mongoose');
 const os = require('os');
 const path = require('path');
 const jwt = require('jsonwebtoken');
+const sharp = require('sharp');
 const createApp = require('../app');
+const createMeta = require('../meta');
+const createSecrets = require('../secrets');
 const { Post, Session, User } = require('../models');
 
 const DB = `sfh_test_${process.pid}`;
 const SECRET = 'test-only';
 const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfh-test-'));
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const BROKEN_PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const MP4 = Buffer.from('000000186674797069736f6d00000000', 'hex');
 const JP2 = Buffer.from('00000014667479706a7032200000000000', 'hex');
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString();
 const files = () => fs.readdirSync(uploadsDir).length;
 
+let PNG;
 let server;
 let base;
 let counter = 0;
 
 const listen = (options) => new Promise((resolve) => {
-  const s = createApp({ jwtSecret: SECRET, uploadsDir, authLimit: 1000, ...options })
+  const s = createApp({
+    jwtSecret: SECRET, uploadsDir, meta: createMeta({}), secrets: createSecrets(SECRET), authLimit: 1000, ...options,
+  })
     .listen(0, '127.0.0.1', () => resolve(s));
 });
 
@@ -61,6 +67,7 @@ const form = (fields = {}, media = []) => {
 };
 
 before(async () => {
+  PNG = await sharp({ create: { width: 400, height: 400, channels: 3, background: '#4f46e5' } }).png().toBuffer();
   await mongoose.connect(`mongodb://127.0.0.1:27017/${DB}`, { serverSelectionTimeoutMS: 5000 });
   await Promise.all([User.init(), Post.init()]);
   server = await listen();
@@ -162,8 +169,8 @@ test('a draft can be saved incomplete, edited, planned and deleted', async () =>
   assert.equal(files(), start + 1);
 
   const media = await call('GET', planned.data.post.media[0].url, { cookie });
-  assert.equal(media.headers.get('content-type'), 'image/png');
-  assert.deepEqual(media.data, PNG);
+  assert.equal(media.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await sharp(media.data).metadata()).format, 'jpeg');
 
   const kept = await call('PATCH', url, { cookie, form: form({ ...fields, caption: 'Edited' }) });
   assert.equal(kept.data.post.media.length, 1);
@@ -195,7 +202,8 @@ test('posts that break a rule are rejected and leave no files behind', async () 
     [{ ...ok, channels: ['instagram'], caption: 'x'.repeat(2201) }, [PNG], /2200/],
     [ok, [Buffer.from('<script>alert(1)</script>')], /JPG, PNG or WebP/],
     [ok, [JP2], /JPG, PNG or WebP/],
-    [ok, [PNG, MP4], /images or one video/],
+    [ok, [BROKEN_PNG], /could not be read/],
+    [ok, [PNG, MP4],/images or one video/],
     [ok, [PNG, PNG, PNG, PNG, PNG], /4 images/],
   ];
   for (const [fields, media, message] of cases) {
