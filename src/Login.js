@@ -14,7 +14,6 @@ function Login() {
     event.preventDefault();
     try {
       const response = await axios.post('http://localhost:5000/login', { username, password });
-      console.log(response.data);
       if (response.data.token) {
         localStorage.setItem('token', response.data.token);
         setMessage('Welcome back!');
@@ -27,7 +26,8 @@ function Login() {
         setMessage('');
       }
     } catch (error) {
-      console.error('Login error:', error);
+      // Log only the message: the full Axios error includes the submitted password
+      console.error('Login error:', error.message);
       if (error.response) {
         setError(`Server error: ${error.response.data.message || error.response.status}`);
       } else if (error.request) {
