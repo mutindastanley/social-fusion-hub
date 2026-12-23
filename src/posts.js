@@ -11,10 +11,19 @@ export const fromInput = (value, timezone) => (
 );
 
 export const statusOf = (post) => {
-  if (post.status === 'draft') return { id: 'draft', label: 'Draft' };
-  // Publishing isn't connected yet, so a planned post whose time has passed was not sent
-  if (new Date(post.scheduledAt) <= new Date()) return { id: 'missed', label: 'Not sent' };
-  return { id: 'planned', label: 'Planned' };
+  switch (post.status) {
+    case 'draft': return { id: 'draft', label: 'Draft' };
+    case 'published': return { id: 'published', label: 'Published' };
+    case 'failed': {
+      const partly = post.results.some(({ state }) => state === 'published');
+      return { id: 'failed', label: partly ? 'Partly sent' : 'Not sent' };
+    }
+    default:
+      // The server picks up a planned post within seconds of its time
+      return post.status === 'publishing' || new Date(post.scheduledAt) <= new Date()
+        ? { id: 'publishing', label: 'Sending' }
+        : { id: 'planned', label: 'Planned' };
+  }
 };
 
 export const upcoming = (posts) => posts.filter((post) => statusOf(post).id === 'planned');

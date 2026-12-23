@@ -26,7 +26,7 @@ function Home() {
             ['Next 7 days', next.filter((p) => toZone(p.scheduledAt, user.timezone).isBefore(weekEnd)).length],
             ['Planned', next.length],
             ['Drafts', count('draft')],
-            ['Not sent', count('missed')],
+            ['Not sent', count('failed')],
           ];
           return (
             <>

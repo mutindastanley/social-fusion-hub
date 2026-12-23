@@ -2,15 +2,46 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
-import allChannels from '../channels';
+import allChannels, { availableChannels } from '../channels';
 import { statusOf, toZone } from '../posts';
 
-export function Notice() {
+export function useChannels() {
+  const [info, setInfo] = useState(null);
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    setError('');
+    try {
+      setInfo(await api('GET', '/channels'));
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+
+  useEffect(() => { reload(); }, [reload]);
+  return { info, error, reload };
+}
+
+// Warns about channels that can't receive posts: the ones given, or all of them
+export function Notice({ ids }) {
+  const { info, error } = useChannels();
+  if (error) {
+    return <p className="notice">We couldn't check your channels, so your posts may not be sent. Reload the page to check again.</p>;
+  }
+  if (!info) return null;
+  const works = (id) => info.connected.some((item) => item.id === id && !item.needsReconnect);
+  const missing = availableChannels.filter(({ id }) => (!ids || ids.includes(id)) && !works(id));
+  const offline = !info.canReachMedia && (!ids || ids.includes('instagram'));
   return (
-    <p className="notice">
-      <strong>Publishing isn't connected yet.</strong> Posts are saved to your calendar, but they won't be sent to
-      Facebook or Instagram.
-    </p>
+    <>
+      {missing.length > 0 && (
+        <p className="notice">
+          <strong>Not connected: {missing.map(({ name }) => name).join(' and ')}.</strong> You can plan posts, but they
+          won't be sent there until you connect. <Link to="/channels">Open channels</Link>
+        </p>
+      )}
+      {offline && <p className="notice">Instagram posts can only be sent once the app is online.</p>}
+    </>
   );
 }
 
