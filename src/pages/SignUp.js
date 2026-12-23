@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import moment from 'moment-timezone';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import Logo from '../components/Logo';
 import PasswordField from '../components/PasswordField';
 import { ErrorText } from '../components/ui';
 
@@ -31,7 +32,7 @@ function SignUp() {
   return (
     <main className="auth">
       <form className="auth-panel" onSubmit={handleSubmit}>
-        <span className="logo">Viquora</span>
+        <Logo />
         <h1>Create your account</h1>
         <p className="muted">For businesses. Student accounts are coming later.</p>
         <ErrorText>{error}</ErrorText>

@@ -206,7 +206,9 @@ input[type='radio'] { accent-color: var(--accent); flex: none; height: 20px; min
 }
 .auth { background: var(--card); }
 .auth-panel { display: flex; flex-direction: column; gap: 18px; max-width: 380px; width: 100%; }
-.logo { align-self: center; color: var(--accent); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+.logo { align-items: center; align-self: center; color: var(--accent); display: flex; font-size: 1.75rem; font-weight: 700; gap: 12px; letter-spacing: -0.02em; }
+.logo img { height: 44px; width: 44px; }
+.wordmark img { height: 30px; width: 30px; }
 .auth-panel h1, .auth-panel > .muted, .auth-foot { text-align: center; }
 
 /* App frame: tab bar on phones, side menu on wider screens */
@@ -399,7 +401,7 @@ input[type='radio'] { accent-color: var(--accent); flex: none; height: 20px; min
     position: sticky;
     top: 0;
   }
-  .wordmark { color: var(--nav-active); display: block; font-size: 1.15rem; font-weight: 700; padding: 0 12px 20px; }
+  .wordmark { align-items: center; color: var(--nav-active); display: flex; gap: 10px; font-size: 1.15rem; font-weight: 700; padding: 0 12px 20px; }
   .nav-link { border-radius: var(--radius-control); flex: none; flex-direction: row; font-size: 1rem; gap: 6px; padding: 6px; }
   .nav-link:hover, .nav-link.active { background: var(--nav-active-bg); }
   .nav-icon { padding: 4px 8px; }
