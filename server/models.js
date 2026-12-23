@@ -13,6 +13,7 @@ const User = mongoose.model('User', new mongoose.Schema({
   accountType: { type: String, enum: ['business', 'student'], default: 'business' },
   businessName: { type: String, required: true, trim: true },
   contactEmail: { type: String, trim: true, default: '' },
+  // Sign-up always sets this. The default only covers accounts made before it was saved
   timezone: { type: String, default: 'Africa/Nairobi' },
   theme: { type: String, enum: THEMES, default: THEMES[0] },
 }, { timestamps: true }));

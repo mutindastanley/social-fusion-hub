@@ -88,7 +88,19 @@ test('sign-up starts a session in a cookie that scripts cannot read', async () =
   assert.equal(JSON.stringify(res.data).includes('password'), false);
   const me = await call('GET', '/api/me', { cookie });
   assert.equal(me.data.user.email, email);
-  assert.equal(me.data.user.timezone, 'Africa/Nairobi');
+});
+
+test('sign-up keeps the time zone it is sent, or uses UTC when it cannot', async () => {
+  const cases = [
+    ['America/New_York', 'America/New_York'], [undefined, 'UTC'], ['', 'UTC'], ['Mars/Base', 'UTC'], [{ $ne: null }, 'UTC'],
+  ];
+  for (const [i, [timezone, expected]] of cases.entries()) {
+    const body = { email: `zone${i}@example.com`, password: 'long-enough', businessName: 'Shop', timezone };
+    const res = await call('POST', '/api/auth/register', { body });
+    assert.equal(res.status, 201);
+    const me = await call('GET', '/api/me', { cookie: res.cookie });
+    assert.equal(me.data.user.timezone, expected);
+  }
 });
 
 test('sign-up rejects duplicates and bad details with clear messages', async () => {

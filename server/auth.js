@@ -82,6 +82,7 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
   router.post('/auth/register', limiter, async (req, res, next) => {
     const email = text(req.body.email).toLowerCase();
     const businessName = text(req.body.businessName);
+    const timezone = text(req.body.timezone);
     const { password } = req.body;
     if (!isEmail(email)) return res.status(400).json({ message: 'Enter a valid email address' });
     if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
@@ -97,6 +98,8 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
         email,
         businessName,
         contactEmail: email,
+        // A zone we can't use shouldn't stop a sign-up. It can be changed in the profile
+        timezone: isTimezone(timezone) ? timezone : 'UTC',
         password: await bcrypt.hash(password, 10),
       });
       await startSession(res, user);

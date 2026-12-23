@@ -120,7 +120,7 @@ All of these except sign-up, login and logout require a logged-in session.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/auth/register` | Create a business account (`email`, `password`, `businessName`) |
+| POST | `/api/auth/register` | Create a business account (`email`, `password`, `businessName`, `timezone`) |
 | POST | `/api/auth/login` | Log in (`email`, `password`) |
 | POST | `/api/auth/logout` | Sign out |
 | GET, PATCH | `/api/me` | Read or update the profile |
