@@ -5,7 +5,7 @@ function ForgotPassword() {
   return (
     <main className="auth">
       <div className="auth-panel">
-        <span className="logo">Vocadra</span>
+        <span className="logo">Viquora</span>
         <h1>Forgot password?</h1>
         <p className="muted">
           Password reset by email isn't available yet. It's coming before the app opens to the public.

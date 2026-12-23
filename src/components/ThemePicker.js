@@ -39,7 +39,7 @@ function ThemePicker() {
     <fieldset className="card">
       <legend className="visually-hidden">Style</legend>
       <h2 aria-hidden="true">Style</h2>
-      <p className="muted">Choose how Vocadra looks for your account. Changes are saved straight away.</p>
+      <p className="muted">Choose how Viquora looks for your account. Changes are saved straight away.</p>
       <div className="theme-options">
         {themes.map(({ id, name, text }) => (
           <label key={id} className="theme-option">

@@ -1,7 +1,7 @@
 {
   "name": "social-fusion-hub-server",
   "version": "1.0.0",
-  "description": "Express API for Vocadra: accounts, posts and media",
+  "description": "Express API for Viquora: accounts, posts and media",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
