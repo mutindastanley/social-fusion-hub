@@ -1,0 +1,137 @@
+const express = require('express');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
+const { User } = require('./models');
+
+const COOKIE = 'sfh_session';
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const isTimezone = (value) => {
+  try {
+    Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch (error) {
+    return false;
+  }
+};
+
+const publicUser = (user) => ({
+  email: user.email,
+  accountType: user.accountType,
+  businessName: user.businessName,
+  contactEmail: user.contactEmail,
+  timezone: user.timezone,
+});
+
+module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 }) {
+  // Page scripts can't read this cookie, and other sites can't send it with a form post
+  const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
+
+  const startSession = (res, user) => {
+    const token = jwt.sign({ id: user._id }, jwtSecret, { expiresIn: SESSION_MS / 1000 });
+    res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_MS });
+  };
+
+  const requireAuth = async (req, res, next) => {
+    let id;
+    try {
+      id = jwt.verify(req.cookies[COOKIE] || '', jwtSecret, { algorithms: ['HS256'] }).id;
+    } catch (error) {
+      return res.status(401).json({ message: 'Please log in to continue' });
+    }
+    try {
+      req.user = await User.findById(id);
+    } catch (error) {
+      return next(error);
+    }
+    if (!req.user) return res.status(401).json({ message: 'Please log in to continue' });
+    next();
+  };
+
+  const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: authLimit,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many attempts. Please wait 15 minutes and try again' },
+  });
+
+  const router = express.Router();
+
+  router.post('/auth/register', limiter, async (req, res, next) => {
+    const email = text(req.body.email).toLowerCase();
+    const businessName = text(req.body.businessName);
+    const { password } = req.body;
+    if (!EMAIL.test(email)) return res.status(400).json({ message: 'Enter a valid email address' });
+    if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ message: 'Use a password with at least 8 characters' });
+    }
+    // bcrypt ignores everything after 72 bytes
+    if (Buffer.byteLength(password) > 72) {
+      return res.status(400).json({ message: 'Use a shorter password (72 characters at most)' });
+    }
+    try {
+      const user = await User.create({
+        email,
+        businessName,
+        contactEmail: email,
+        password: await bcrypt.hash(password, 10),
+      });
+      startSession(res, user);
+      res.status(201).json({ user: publicUser(user) });
+    } catch (error) {
+      if (error.code === 11000) {
+        return res.status(409).json({ message: 'That email is already registered' });
+      }
+      next(error);
+    }
+  });
+
+  router.post('/auth/login', limiter, async (req, res, next) => {
+    const email = text(req.body.email).toLowerCase();
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    try {
+      const user = await User.findOne({ email });
+      if (!user || !(await bcrypt.compare(password, user.password))) {
+        return res.status(400).json({ message: 'Wrong email or password' });
+      }
+      startSession(res, user);
+      res.json({ user: publicUser(user) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/logout', (req, res) => {
+    res.clearCookie(COOKIE, cookieOptions);
+    res.json({ message: 'Signed out' });
+  });
+
+  router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
+
+  router.patch('/me', requireAuth, async (req, res, next) => {
+    const businessName = text(req.body.businessName);
+    const contactEmail = text(req.body.contactEmail);
+    const timezone = text(req.body.timezone);
+    if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
+    if (contactEmail && !EMAIL.test(contactEmail)) {
+      return res.status(400).json({ message: 'Enter a valid contact email' });
+    }
+    if (!isTimezone(timezone)) return res.status(400).json({ message: 'Choose a valid time zone' });
+    try {
+      Object.assign(req.user, { businessName, contactEmail, timezone });
+      await req.user.save();
+      res.json({ user: publicUser(req.user) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return { router, requireAuth };
+};

@@ -1,24 +1,40 @@
 import React from 'react';
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import './App.css';
-import Login from './Login';
-import ForgotPassword from './ForgotPassword';
-import CreateNewAccount from './CreateNewAcc';
-import HomePage from './Homepage';
-import Create from './Create';  // Import the Create page component
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, GuestOnly, RequireAuth } from './AuthContext';
+import Layout from './components/Layout';
+import CalendarPage from './pages/CalendarPage';
+import Channels from './pages/Channels';
+import ForgotPassword from './pages/ForgotPassword';
+import Home from './pages/Home';
+import Login from './pages/Login';
+import PostEditor from './pages/PostEditor';
+import Posts from './pages/Posts';
+import Profile from './pages/Profile';
+import SignUp from './pages/SignUp';
+import Welcome from './pages/Welcome';
 
 function App() {
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/ForgotPassword" element={<ForgotPassword />} />
-        <Route path="/Login" element={<Login />} />
-        <Route path="/CreateNewAcc" element={<CreateNewAccount />} />
-        <Route path="/Homepage" element={<HomePage />} />
-        <Route path="/create" element={<Create />} /> {/* Add route for Create page */}
-      </Routes>
-    </Router>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
+          <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/signup" element={<GuestOnly><SignUp /></GuestOnly>} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route element={<RequireAuth><Layout /></RequireAuth>}>
+            <Route path="/home" element={<Home />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/create" element={<PostEditor key="new" />} />
+            <Route path="/posts" element={<Posts />} />
+            <Route path="/posts/:id" element={<PostEditor key="edit" />} />
+            <Route path="/channels" element={<Channels />} />
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

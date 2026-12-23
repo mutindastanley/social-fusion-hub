@@ -19,50 +19,48 @@
 
 The goal of Social Fusion Hub is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
 
-**Current state:** this is an early prototype. Account sign-up and login work end to end. Logged-in users can also upload a video tagged with social channels, but it is not published to those channels yet. The publishing calendar is an interface prototype that does not save data. See [Project status](#project-status) for details.
+**Current state:** businesses can create an account, write posts with images or a video, and plan them on a saved calendar. Posts are not sent to Facebook or Instagram yet. Student features come in a later release. See [Project status](#project-status) for details.
 
 It's a full-stack app: a **React** frontend talking to a **Node.js / Express** API backed by **MongoDB**.
 
 ## Screenshots
 
-| Publish: channels and content calendar | Create: video preview and channel picker |
-|---|---|
-| ![Publish page with channels and content calendar](docs/screenshots/publish.png) | ![Create page with video selection](docs/screenshots/create.png) |
+![Home page on a computer](docs/screenshots/home.jpg)
 
-<p align="center">
-  <img src="docs/screenshots/login.png" alt="Login page" width="600">
-  <br><em>Login</em>
-</p>
+| Log in | Create a post | Calendar |
+|---|---|---|
+| ![Login page](docs/screenshots/login.jpg) | ![Create post page](docs/screenshots/create.jpg) | ![Calendar page](docs/screenshots/calendar.jpg) |
 
 ## Project status
 
 ### Working
 
-- **Account sign-up and login**, with passwords hashed using bcrypt and a JSON Web Token (JWT) issued at login
-- **Video uploads**: preview a video, select channels, add a description and upload it. Requires login; videos up to 200 MB are stored on the server
-- **Environment-based configuration** for server secrets, with a template in `server/.env.example`
+- **Business accounts**: sign up, log in, sign out and edit the profile. App pages require login, and sessions are kept in a cookie that page scripts cannot read
+- **Posts**: a caption, an optional caption per channel, up to 4 images or one video (200 MB each), saved as a draft or planned for a date and time
+- **Calendar**: week and month views, saved in the database and shown in the business's time zone
+- **Checks before planning**: for example, Instagram posts need an image or video and a caption of 2,200 characters at most
 
-### Partly built
+### Not built yet
 
-- **Publishing to channels**: uploads are tagged with the selected channels, but are not sent to them yet.
-- **Content calendar**: you can add events, but they are not saved and disappear on refresh.
-- **Social login**: the server has Passport.js routes for Facebook, Google, Twitter/X and LinkedIn, enabled when their keys are set. The app is not connected to them yet, and they do not create user accounts.
-- **Forgot password**: the page exists, but no reset email is sent.
-- **User profile and sign out**: the menu exists, but changes are not saved and sign out does not end the session.
+- **Publishing**: planned posts are not sent anywhere. Once their time passes, they are shown as "Not sent".
+- **Connecting accounts**: the Channels page only lists what is planned.
+- **Password reset**: the page explains that reset emails are not available yet.
+- **Social login**: the server has Passport.js routes, enabled when their keys are set, but they do not create accounts and the app does not link to them.
+- **Student community, campaigns and analytics**: planned for later releases.
 
 ### Known limitations
 
-- Uploading requires login, but the app pages themselves can be opened without it. Run this project locally only.
-- The frontend expects the API at `http://localhost:5000`.
+- Media is stored on the server's own disk. Move it to file storage before hosting on a service that clears its disk.
+- Run this project locally only until password reset and media storage are in place.
 
 ## Tech stack
 
 | Layer | Tools |
 |---|---|
-| Frontend | React 18, React Router, Axios, React Big Calendar, Create React App |
+| Frontend | React 18, React Router, Moment Timezone, Create React App |
 | Backend | Node.js, Express, Passport.js, Multer, express-session |
 | Database | MongoDB with Mongoose |
-| Security | bcrypt password hashing, JWT, environment variables via dotenv |
+| Security | bcrypt password hashing, JWT in an HttpOnly cookie, login rate limiting, environment variables via dotenv |
 
 ## Getting started
 
@@ -103,14 +101,30 @@ cd server && node server.js
 npm start
 ```
 
+Open http://localhost:3000. The React app passes `/api` requests to the API on port 5000.
+
+To run everything from one address, build the site with `npm run build`, then start the server with `NODE_ENV=production`. This mode needs HTTPS for login to work.
+
+### 5. Run the tests
+
+```bash
+npm test                 # frontend
+npm --prefix server test # API, uses a temporary database on local MongoDB
+```
+
 ## API endpoints
+
+All endpoints except sign-up, login and logout require a logged-in session.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/register` | Create an account (`username`, `password`) |
-| POST | `/login` | Log in and receive a JWT |
-| POST | `/api/upload` | Upload a video (`videoFile`) with `selectedChannels` (JSON array) and an optional `description`. Requires an `Authorization: Bearer <token>` header |
-| GET | `/auth/{facebook,google,twitter,linkedin}` | Start social login. Available only for providers with keys set; not connected to the app yet |
+| POST | `/api/auth/register` | Create a business account (`email`, `password`, `businessName`) |
+| POST | `/api/auth/login` | Log in (`email`, `password`) |
+| POST | `/api/auth/logout` | Sign out |
+| GET, PATCH | `/api/me` | Read or update the profile |
+| GET, POST | `/api/posts` | List posts, or create one |
+| GET, PATCH, DELETE | `/api/posts/:id` | Read, update or delete a post |
+| GET | `/api/posts/:id/media/:index` | Read a post's image or video |
 
 ## Project structure
 
@@ -119,13 +133,18 @@ social-fusion-hub/
 ├── public/              # Static assets
 ├── src/                 # React app
 │   ├── App.js           # Routes
-│   ├── Login.js         # Login page
-│   ├── CreateNewAcc.js  # Sign-up page
-│   ├── ForgotPassword.js
-│   ├── Homepage.js      # Channels and content calendar
-│   └── Create.js        # Video upload and channel selection
+│   ├── AuthContext.js   # Session and login checks
+│   ├── components/      # Shared interface parts
+│   ├── pages/           # One file per screen
+│   └── styles.css
 ├── server/
-│   ├── server.js        # Express API, auth and uploads
+│   ├── server.js        # Starts the API
+│   ├── app.js           # Express app
+│   ├── auth.js          # Accounts and profile
+│   ├── posts.js         # Posts and media
+│   ├── models.js        # Database models
+│   ├── socialLogin.js   # Social login routes (not used yet)
+│   ├── test/            # API tests
 │   └── .env.example     # Environment variable template
 └── docs/                # Wireframes and screenshots
 ```
@@ -139,17 +158,20 @@ The UI started from wireframes for the key screens:
 
 ## Roadmap
 
-- [x] Connect the Create page to the upload API
-- [x] Require login for uploads
-- [ ] Require login for app pages
-- [ ] Save calendar events
-- [ ] Connect social login to user accounts
-- [ ] Send password reset emails
-- [ ] Publish uploaded videos directly to each selected channel
-- [ ] Business ad campaigns
-- [ ] Business dashboard for campaign performance
-- [ ] Student groups and event listings
-- [ ] Deploy a live demo
+**Release 1: publishing hub for businesses**
+
+- [x] Accounts, profile and login-protected pages
+- [x] Create, edit and plan posts
+- [x] Saved calendar
+- [ ] Connect Facebook Pages and Instagram
+- [ ] Publish planned posts on time, with retries and clear errors
+- [ ] Password reset emails
+- [ ] Hosted media storage and a live demo
+
+**Later releases**
+
+- [ ] Student groups, events and resources
+- [ ] Business campaigns, performance reports and caption suggestions
 
 ## Author
 
