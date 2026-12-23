@@ -1,8 +1,48 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
+import { fromInput, onDay, statusOf, today, toInput, toZone } from './posts';
 
-test('renders learn react link', () => {
+const reply = (status, data) => Promise.resolve({ ok: status < 400, status, json: async () => data });
+const user = { email: 'a@example.com', businessName: 'Test Shop', contactEmail: '', timezone: 'Africa/Nairobi' };
+
+const open = (path, me) => {
+  window.history.pushState({}, '', path);
+  global.fetch = jest.fn((url) => {
+    if (url !== '/api/me') return reply(200, { posts: [] });
+    return me ? reply(200, { user: me }) : reply(401, { message: 'Please log in to continue' });
+  });
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+};
+
+test('a logged-out visitor sees the welcome page', async () => {
+  open('/');
+  expect(await screen.findByText('Get started')).toBeInTheDocument();
+});
+
+test('app pages send a logged-out visitor to login', async () => {
+  open('/calendar');
+  expect(await screen.findByText('Hello again!')).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/login');
+});
+
+test('a logged-in business goes straight to its home page', async () => {
+  open('/', user);
+  expect(await screen.findByText('Test Shop')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing planned yet.')).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/home');
+});
+
+test('times are entered and shown in the business time zone', () => {
+  const iso = fromInput('2030-01-15T01:00', 'Africa/Nairobi');
+  expect(iso).toBe('2030-01-14T22:00:00.000Z');
+  expect(toInput(iso, 'Africa/Nairobi')).toBe('2030-01-15T01:00');
+  const posts = [{ scheduledAt: iso }];
+  expect(onDay(posts, toZone('2030-01-15T12:00', 'Africa/Nairobi'))).toHaveLength(1);
+  expect(onDay(posts, toZone('2030-01-14T12:00', 'Africa/Nairobi'))).toHaveLength(0);
+  expect(today('Africa/Nairobi').format('HH:mm')).toBe('00:00');
+});
+
+test('a planned post whose time has passed is shown as not sent', () => {
+  expect(statusOf({ status: 'planned', scheduledAt: '2020-01-01T00:00:00Z' }).label).toBe('Not sent');
+  expect(statusOf({ status: 'planned', scheduledAt: '2099-01-01T00:00:00Z' }).label).toBe('Planned');
 });

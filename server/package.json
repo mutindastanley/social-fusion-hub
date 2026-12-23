@@ -1,17 +1,19 @@
 {
   "name": "social-fusion-hub-server",
   "version": "1.0.0",
-  "description": "Express API for Social Fusion Hub: auth, social login and video uploads",
+  "description": "Express API for Social Fusion Hub: accounts, posts and media",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "license": "Apache-2.0",
   "dependencies": {
     "bcrypt": "^5.1.1",
-    "cors": "^2.8.5",
+    "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
     "express-session": "^1.18.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.2",
