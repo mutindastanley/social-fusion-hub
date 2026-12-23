@@ -312,6 +312,23 @@ input[type='radio'] { accent-color: var(--accent); flex: none; height: 20px; min
 [data-theme='magazine'] .thumb { border-radius: 0; }
 [data-theme='magazine'] .notice a { text-decoration: underline; }
 
+/* Profile picture, or the first letter of the business name */
+.picture-row { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; }
+.avatar {
+  align-items: center;
+  background: var(--accent-soft);
+  border-radius: 50%;
+  color: var(--accent);
+  display: flex;
+  flex: none;
+  font-size: 2rem;
+  font-weight: 700;
+  height: 88px;
+  justify-content: center;
+  object-fit: cover;
+  width: 88px;
+}
+
 /* Style choices in Profile. Each preview keeps its own colours, whichever style is on. */
 .theme-options { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-top: 14px; }
 .theme-option {

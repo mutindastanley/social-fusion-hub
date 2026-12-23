@@ -4,16 +4,19 @@ import moment from 'moment-timezone';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import Icon from '../components/Icon';
+import ProfilePicture from '../components/ProfilePicture';
 import ThemePicker from '../components/ThemePicker';
 import { ErrorText } from '../components/ui';
 
-const zones = moment.tz.names();
+const BIO_MAX = 160; // keep in sync with server/models.js
+const zones =moment.tz.names();
 
 function Profile() {
   const { user, setUser, signOut } = useAuth();
   const [form, setForm] = useState({
     businessName: user.businessName,
     contactEmail: user.contactEmail,
+    bio: user.bio || '',
     timezone: user.timezone,
   });
   const [error, setError] = useState('');
@@ -52,10 +55,26 @@ function Profile() {
       <header className="page-head"><h1>Profile</h1></header>
       <form className="card form" onSubmit={handleSubmit}>
         <p className="muted">Logged in as {user.email}</p>
+        <ProfilePicture />
         <ErrorText>{error}</ErrorText>
         <div className="field">
           <label htmlFor="businessName">Business name</label>
           <input id="businessName" name="businessName" value={form.businessName} onChange={change} required />
+        </div>
+        <div className="field">
+          <label htmlFor="bio">Bio</label>
+          <textarea
+            id="bio"
+            name="bio"
+            rows="3"
+            maxLength={BIO_MAX}
+            value={form.bio}
+            onChange={change}
+            aria-describedby="bio-hint"
+          />
+          <small id="bio-hint" className="muted">
+            Say what your business does. {form.bio.length} of {BIO_MAX} characters used.
+          </small>
         </div>
         <div className="field">
           <label htmlFor="contactEmail">Contact email</label>

@@ -160,6 +160,71 @@ test('profile changes are saved and checked', async () => {
   assert.equal((await call('PATCH', '/api/me', { cookie, body: { ...profile, timezone: 'Mars/Base' } })).status, 400);
 });
 
+test('a bio is saved, kept by other changes and limited in length', async () => {
+  const { cookie, res } = await signUp();
+  assert.equal(res.data.user.bio, '');
+  const patch = (body) => call('PATCH', '/api/me', { cookie, body });
+  assert.equal((await patch({ bio: ' Fresh bread\nevery day ' })).data.user.bio, 'Fresh bread\nevery day');
+  assert.equal((await patch({ theme: 'night' })).data.user.bio, 'Fresh bread\nevery day');
+  assert.equal((await patch({ bio: 'a'.repeat(161) })).status, 400);
+  assert.equal((await patch({ bio: 'a'.repeat(160) })).status, 200);
+  assert.equal((await patch({ bio: '' })).data.user.bio, '');
+});
+
+const pictureForm = (...pictures) => {
+  const f = new FormData();
+  pictures.forEach((data) => f.append('picture', new Blob([data], { type: 'image/png' }), 'me.png'));
+  return f;
+};
+
+test('a profile picture can be added, replaced and removed', async () => {
+  const { cookie, res } = await signUp();
+  const other = await signUp();
+  assert.equal(res.data.user.picture, null);
+  assert.equal((await call('GET', '/api/me/picture', { cookie })).status, 404);
+
+  // Photos can carry hidden details, such as where they were taken
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#4f46e5' } })
+    .withExif({ IFD0: { Copyright: 'secret-place' } }).jpeg().toBuffer();
+  assert.ok(photo.includes('secret-place'));
+  const added = await call('PUT', '/api/me/picture', { cookie, form: pictureForm(photo) });
+  assert.equal(added.status, 200);
+  assert.ok(JSON.stringify(added.data).length < 1000, 'the image itself is not part of the profile');
+  const image = await call('GET', added.data.user.picture, { cookie });
+  assert.equal(image.headers.get('content-type'), 'image/jpeg');
+  assert.equal(image.data.includes('secret-place'), false);
+  const { width, height, format } = await sharp(image.data).metadata();
+  assert.deepEqual({ width, height, format }, { width: 320, height: 320, format: 'jpeg' });
+
+  assert.equal((await call('GET', '/api/me/picture')).status, 401);
+  assert.equal((await call('GET', '/api/me/picture', { cookie: other.cookie })).status, 404);
+
+  // Other profile changes keep the picture
+  await call('PATCH', '/api/me', { cookie, body: { businessName: 'New name' } });
+  assert.equal((await call('GET', '/api/me/picture', { cookie })).status, 200);
+
+  const replaced = await call('PUT', '/api/me/picture', { cookie, form: pictureForm(PNG) });
+  assert.notEqual(replaced.data.user.picture, added.data.user.picture);
+
+  assert.equal((await call('DELETE', '/api/me/picture', { cookie })).data.user.picture, null);
+  assert.equal((await call('GET', '/api/me/picture', { cookie })).status, 404);
+});
+
+test('files that are not usable pictures are refused and the old picture stays', async () => {
+  const { cookie } = await signUp();
+  const put = (f) => call('PUT', '/api/me/picture', { cookie, form: f });
+  assert.equal((await put(pictureForm(PNG))).status, 200);
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>');
+  for (const bad of [BROKEN_PNG, MP4, svg, Buffer.from('hello')]) {
+    assert.equal((await put(pictureForm(bad))).status, 400);
+  }
+  assert.equal((await put(pictureForm())).status, 400);
+  assert.equal((await put(pictureForm(PNG, PNG))).status, 400);
+  assert.equal((await put(pictureForm(Buffer.alloc(10 * 1024 * 1024 + 1)))).status, 413);
+  assert.equal((await call('GET', '/api/me/picture', { cookie })).status, 200);
+  assert.equal((await call('PUT', '/api/me/picture', { form: pictureForm(PNG) })).status, 401);
+});
+
 test('a style can be chosen without changing the rest of the profile', async () => {
   const { cookie, res } = await signUp();
   assert.equal(res.data.user.theme, 'bright');

@@ -36,6 +36,7 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 ### Working
 
 - **Business accounts**: sign up, log in, sign out and edit the profile. App pages require login, and sessions are kept in a cookie that page scripts cannot read
+- **Profile picture and bio**: add, change or remove a picture (cropped to a small square) and write a bio of up to 160 characters
 - **Styles**: choose Bright board, Night studio or Magazine in Profile. The choice is saved with the account
 - **Posts**: a caption, an optional caption per channel, up to 4 images or one video (200 MB each), saved as a draft or planned for a date and time
 - **Calendar**: week and month views, saved in the database and shown in the business's time zone
@@ -124,6 +125,7 @@ All of these except sign-up, login and logout require a logged-in session.
 | POST | `/api/auth/login` | Log in (`email`, `password`) |
 | POST | `/api/auth/logout` | Sign out |
 | GET, PATCH | `/api/me` | Read or update the profile |
+| GET, PUT, DELETE | `/api/me/picture` | Read, replace or remove the profile picture |
 | GET, POST | `/api/posts` | List posts, or create one |
 | GET, PATCH, DELETE | `/api/posts/:id` | Read, update or delete a post |
 | GET | `/api/posts/:id/media/:index` | Read a post's image or video |
@@ -147,7 +149,9 @@ social-fusion-hub/
 │   ├── server.js        # Starts the API
 │   ├── app.js           # Express app
 │   ├── auth.js          # Accounts and profile
+│   ├── picture.js       # Profile picture
 │   ├── posts.js         # Posts and media
+│   ├── fileType.js      # Checks what an uploaded file really is
 │   ├── channels.js      # Connecting Facebook and Instagram
 │   ├── meta.js          # Calls to Meta's Graph API
 │   ├── publisher.js     # Sends planned posts at their time
