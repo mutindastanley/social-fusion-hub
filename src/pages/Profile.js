@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import moment from 'moment-timezone';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import Icon from '../components/Icon';
 import { ErrorText } from '../components/ui';
 
 const zones = moment.tz.names();
@@ -67,11 +68,14 @@ function Profile() {
         </div>
         <div className="actions">
           <button type="submit" className="button" disabled={busy}>{busy ? 'Saving...' : 'Save changes'}</button>
-          {saved && <span className="success" role="status">Saved</span>}
+          {saved && <span className="success with-icon" role="status"><Icon name="check" />Saved</span>}
         </div>
       </form>
-      <Link to="/channels" className="card channel-row">Channels <span className="muted">View</span></Link>
-      <button type="button" className="button button-quiet" onClick={handleSignOut}>Sign out</button>
+      <Link to="/channels" className="card channel-row">
+        <span className="with-icon"><Icon name="link" />Channels</span>
+        <span className="muted with-icon">View<Icon name="right" /></span>
+      </Link>
+      <button type="button" className="button button-quiet" onClick={handleSignOut}><Icon name="sign-out" />Sign out</button>
     </>
   );
 }

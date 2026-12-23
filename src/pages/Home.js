@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { Notice, PostCard, WithPosts } from '../components/ui';
+import Icon from '../components/Icon';
+import { Empty, Notice, PostCard, WithPosts } from '../components/ui';
 import { statusOf, today, toZone, upcoming } from '../posts';
 
 function Home() {
@@ -15,7 +16,7 @@ function Home() {
           <p className="muted">Welcome back</p>
           <h1>{user.businessName}</h1>
         </div>
-        <Link to="/create" className="button">Create post</Link>
+        <Link to="/create" className="button"><Icon name="plus" />Create post</Link>
       </header>
       <Notice />
       <WithPosts>
@@ -23,29 +24,31 @@ function Home() {
           const next = upcoming(posts);
           const count = (id) => posts.filter((post) => statusOf(post).id === id).length;
           const stats = [
-            ['Next 7 days', next.filter((p) => toZone(p.scheduledAt, user.timezone).isBefore(weekEnd)).length],
-            ['Planned', next.length],
-            ['Drafts', count('draft')],
-            ['Not sent', count('failed')],
+            ['Next 7 days', 'calendar', next.filter((p) => toZone(p.scheduledAt, user.timezone).isBefore(weekEnd)).length],
+            ['Planned', 'clock', next.length],
+            ['Drafts', 'edit', count('draft')],
+            ['Not sent', 'alert', count('failed')],
           ];
           return (
             <>
               <dl className="stats">
-                {stats.map(([label, value]) => (
-                  <div key={label} className="card stat"><dt>{label}</dt><dd>{value}</dd></div>
+                {stats.map(([label, icon, value]) => (
+                  <div key={label} className="card stat">
+                    <dt className="with-icon"><Icon name={icon} />{label}</dt><dd>{value}</dd>
+                  </div>
                 ))}
               </dl>
               <div className="section-head">
                 <h2>Coming up</h2>
-                <Link to="/calendar">Open calendar</Link>
+                <Link to="/calendar" className="with-icon">Open calendar<Icon name="right" /></Link>
               </div>
               {next.length ? (
                 <div className="stack">{next.slice(0, 5).map((post) => <PostCard key={post.id} post={post} />)}</div>
               ) : (
-                <div className="card empty">
+                <Empty icon="calendar">
                   <p>Nothing planned yet.</p>
-                  <Link to="/create" className="button button-quiet">Plan a post</Link>
-                </div>
+                  <Link to="/create" className="button button-quiet"><Icon name="plus" />Plan a post</Link>
+                </Empty>
               )}
             </>
           );

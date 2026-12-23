@@ -3,8 +3,9 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import allChannels, { availableChannels } from '../channels';
-import { ErrorText, Notice } from '../components/ui';
-import { fromInput, statusOf, toInput } from '../posts';
+import Icon from '../components/Icon';
+import { ErrorText, Notice, StatusTag } from '../components/ui';
+import { fromInput, toInput } from '../posts';
 
 const MAX_IMAGES = 4;
 const MAX_FILE_MB = 200; // keep in sync with server/posts.js
@@ -130,14 +131,13 @@ function PostEditor() {
   if (loading) return <p className="muted" role="status">Loading post...</p>;
   if (id && !post) return <ErrorText>{error}</ErrorText>;
 
-  const status = post && statusOf(post);
   const locked = Boolean(post) && ['published', 'publishing'].includes(post.status);
 
   return (
     <>
       <header className="page-head">
         <h1>{locked ? 'Post' : (id && 'Edit post') || 'Create post'}</h1>
-        {status && <span className={`status status-${status.id}`}>{status.label}</span>}
+        {post && <StatusTag post={post} />}
       </header>
       {!locked && channels.length > 0 && <Notice ids={channels.filter((channel) => !sent.includes(channel))} />}
       {results.length > 0 && (
@@ -146,7 +146,7 @@ function PostEditor() {
             <li key={channel}>
               <strong>{allChannels.find((item) => item.id === channel).name}: </strong>
               {state === 'published' && <span className="success">Published </span>}
-              {state === 'published' && url && <a href={url} target="_blank" rel="noreferrer">View post</a>}
+              {state === 'published' && url && <a href={url} target="_blank" rel="noreferrer" className="with-icon">View post<Icon name="external" /></a>}
               {state === 'waiting' && `Trying again soon. ${problem}`}
               {state === 'sending' && 'Sending...'}
               {state === 'failed' && <span className="danger">{problem}</span>}
@@ -174,6 +174,7 @@ function PostEditor() {
                 disabled={sent.includes(channel)}
                 onClick={() => toggleChannel(channel)}
               >
+                <Icon name={channels.includes(channel) ? 'check' : channel} />
                 {name}
               </button>
             ))}
@@ -202,6 +203,7 @@ function PostEditor() {
           />
           {!locked && (
             <label htmlFor="media" className="button button-quiet">
+              <Icon name="image" />
               {media.length > 0 ? 'Replace images or video' : 'Choose images or video'}
             </label>
           )}
@@ -209,7 +211,7 @@ function PostEditor() {
             Up to {MAX_IMAGES} images or one video, {MAX_FILE_MB} MB each
           </small>
           {media.length > 0 && !locked && (
-            <button type="button" className="link" onClick={clearMedia}>Remove media</button>
+            <button type="button" className="link" onClick={clearMedia}><Icon name="trash" />Remove media</button>
           )}
         </div>
 
@@ -253,15 +255,19 @@ function PostEditor() {
           {!locked && (
             <>
               <button type="submit" className="button" disabled={Boolean(busy)}>
+                <Icon name="calendar" />
                 {busy === 'planned' ? 'Saving...' : 'Add to calendar'}
               </button>
               <button type="button" className="button button-quiet" disabled={Boolean(busy)} onClick={() => save('draft')}>
+                <Icon name="edit" />
                 {busy === 'draft' ? 'Saving...' : 'Save as draft'}
               </button>
             </>
           )}
           {id && post.status !== 'publishing' && (
-            <button type="button" className="link danger" disabled={Boolean(busy)} onClick={remove}>Delete post</button>
+            <button type="button" className="link danger" disabled={Boolean(busy)} onClick={remove}>
+              <Icon name="trash" />Delete post
+            </button>
           )}
         </div>
       </form>

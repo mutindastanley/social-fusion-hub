@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import channels from '../channels';
-import { ErrorText, useChannels } from '../components/ui';
+import Icon from '../components/Icon';
+import { ErrorText, Message, useChannels } from '../components/ui';
 
 const results = {
   connected: { text: 'Connected. Your planned posts will be sent at their time.' },
@@ -61,7 +62,7 @@ function Channels() {
     <>
       <header className="page-head"><h1>Channels</h1></header>
       <ErrorText>{error || loadError || result.error}</ErrorText>
-      {!error && result.text && <p className="notice" role="status">{result.text}</p>}
+      {!error && result.text && <Message role="status">{result.text}</Message>}
       {!info && !loadError && <p className="muted" role="status">Loading channels...</p>}
 
       {info && info.pages.length > 0 && (
@@ -86,7 +87,7 @@ function Channels() {
           <ul className="stack plain">
             {channels.map(({ id, name, available }) => (
               <li key={id} className="card channel-row">
-                <span className={`tag channel-${id}`}>{name}</span>
+                <span className={`tag channel-${id}`}><Icon name={id} />{name}</span>
                 <span className="channel-state">
                   <span className={connected(id) && connected(id).needsReconnect ? 'danger' : 'muted'}>
                     {statusOf(id, available)}
@@ -103,6 +104,7 @@ function Channels() {
           {info.available ? (
             <div className="stack">
               <button type="button" className="button" disabled={busy} onClick={connect}>
+                <Icon name={info.connected.length ? 'refresh' : 'facebook'} />
                 {info.connected.length ? 'Connect again or change Page' : 'Connect with Facebook'}
               </button>
               <small className="muted">
@@ -110,14 +112,14 @@ function Channels() {
               </small>
             </div>
           ) : (
-            <p className="notice">Connecting accounts isn't set up on this server yet.</p>
+            <Message>Connecting accounts isn't set up on this server yet.</Message>
           )}
           {connected('instagram') && !info.canReachMedia && (
-            <p className="notice">Instagram posts can only be sent once the app is online.</p>
+            <Message>Instagram posts can only be sent once the app is online.</Message>
           )}
         </>
       )}
-      <Link to="/profile">Back to profile</Link>
+      <Link to="/profile" className="with-icon"><Icon name="left" />Back to profile</Link>
     </>
   );
 }

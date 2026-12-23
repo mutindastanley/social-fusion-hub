@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, onSignedOut } from './api';
+import Icon from './components/Icon';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -41,7 +42,7 @@ export function AuthProvider({ children }) {
     return (
       <div className="page-state" role="alert">
         <p>{error}</p>
-        <button type="button" className="button" onClick={load}>Try again</button>
+        <button type="button" className="button" onClick={load}><Icon name="refresh" />Try again</button>
       </div>
     );
   }
