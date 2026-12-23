@@ -14,7 +14,7 @@ function Layout() {
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
-        <span className="wordmark">Social Fusion Hub</span>
+        <span className="wordmark">Vocadra</span>
         {links.map(({ to, label, icon }) => (
           <NavLink key={to} to={to} className={`nav-link nav-${icon}`}>
             <span className="nav-icon"><Icon name={icon} /></span>

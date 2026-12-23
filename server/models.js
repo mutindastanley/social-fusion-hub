@@ -4,6 +4,9 @@ const userRef = { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: t
 // MongoDB deletes the record once this time passes
 const expiresAt = { type: Date, required: true, expires: 0 };
 
+// The looks a business can choose. Keep in sync with src/themes.js
+const THEMES = ['bright', 'night', 'magazine'];
+
 const User = mongoose.model('User', new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
@@ -11,6 +14,7 @@ const User = mongoose.model('User', new mongoose.Schema({
   businessName: { type: String, required: true, trim: true },
   contactEmail: { type: String, trim: true, default: '' },
   timezone: { type: String, default: 'Africa/Nairobi' },
+  theme: { type: String, enum: THEMES, default: THEMES[0] },
 }, { timestamps: true }));
 
 // One record per login. Deleting it ends that login, even if its cookie was copied.
@@ -74,4 +78,4 @@ const postSchema = new mongoose.Schema({
 postSchema.index({ status: 1, nextRunAt: 1 });
 const Post = mongoose.model('Post', postSchema);
 
-module.exports = { User, Session, Channel, PageChoice, Post };
+module.exports = { THEMES, User, Session, Channel, PageChoice, Post };

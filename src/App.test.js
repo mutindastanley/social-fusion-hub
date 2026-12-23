@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { fromInput, onDay, statusOf, today, toInput, toZone } from './posts';
 
@@ -20,6 +20,7 @@ const open = (path, me, channelsReply = reply(200, channels)) => {
 test('a logged-out visitor sees the welcome page', async () => {
   open('/');
   expect(await screen.findByText('Get started')).toBeInTheDocument();
+  expect(screen.getByText('Vocadra')).toBeInTheDocument();
 });
 
 test('app pages send a logged-out visitor to login', async () => {
@@ -45,6 +46,59 @@ test('a business is warned when its posts may not be sent', async () => {
 test('a business is warned when its channels cannot be checked', async () => {
   open('/home', user, reply(500, { message: 'Broken' }));
   expect(await screen.findByText(/couldn't check your channels/)).toBeInTheDocument();
+});
+
+const openProfile = async (saveReply) => {
+  open('/profile', { ...user, theme: 'night' });
+  const magazine = await screen.findByLabelText('Magazine');
+  expect(document.documentElement.dataset.theme).toBe('night');
+  global.fetch.mockImplementation(() => saveReply);
+  fireEvent.click(magazine);
+  return magazine;
+};
+
+test('a business can switch style in its profile', async () => {
+  const magazine = await openProfile(reply(200, { user: { ...user, theme: 'magazine' } }));
+  expect(document.documentElement.dataset.theme).toBe('magazine');
+  expect(magazine).toBeChecked();
+  await waitFor(() => expect(global.fetch).toHaveBeenLastCalledWith(
+    '/api/me',
+    expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ theme: 'magazine' }) }),
+  ));
+});
+
+test('the style goes back when it cannot be saved', async () => {
+  await openProfile(reply(500, { message: 'Broken' }));
+  expect(await screen.findByText('Broken')).toBeInTheDocument();
+  expect(document.documentElement.dataset.theme).toBe('night');
+  expect(screen.getByLabelText('Night studio')).toBeChecked();
+});
+
+test('an early failed save does not undo a later choice', async () => {
+  open('/profile', { ...user, theme: 'bright' });
+  const night = await screen.findByLabelText('Night studio');
+  const saves = [reply(500, { message: 'Broken' }), reply(200, {}), reply(200, {})];
+  global.fetch = jest.fn(() => saves.shift());
+  fireEvent.click(night);
+  fireEvent.click(screen.getByLabelText('Magazine'));
+  fireEvent.click(night);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+  await act(async () => {});
+  expect(document.documentElement.dataset.theme).toBe('night');
+  expect(screen.queryByText('Broken')).not.toBeInTheDocument();
+});
+
+test('a failed save goes back to the style the account has now', async () => {
+  open('/profile', { ...user, theme: 'night' });
+  const magazine = await screen.findByLabelText('Magazine');
+  // The style was changed on another device, and saving the profile brings that change here
+  global.fetch = jest.fn(() => reply(200, { user: { ...user, theme: 'bright' } }));
+  fireEvent.click(screen.getByText('Save changes'));
+  await waitFor(() => expect(document.documentElement.dataset.theme).toBe('bright'));
+  global.fetch = jest.fn(() => reply(500, { message: 'Broken' }));
+  fireEvent.click(magazine);
+  expect(await screen.findByText('Broken')).toBeInTheDocument();
+  expect(document.documentElement.dataset.theme).toBe('bright');
 });
 
 test('times are entered and shown in the business time zone', () => {

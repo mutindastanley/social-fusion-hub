@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PostCard, WithPosts } from '../components/ui';
+import Icon from '../components/Icon';
+import { Empty, PostList, WithPosts } from '../components/ui';
 import { statusOf } from '../posts';
 
 const filters = [
@@ -17,7 +18,7 @@ function Posts() {
     <>
       <header className="page-head">
         <h1>Posts</h1>
-        <Link to="/create" className="button">Create post</Link>
+        <Link to="/create" className="button"><Icon name="plus" />Create post</Link>
       </header>
       <div className="chips" role="group" aria-label="Filter posts">
         {filters.map(({ id, label }) => (
@@ -35,8 +36,8 @@ function Posts() {
       <WithPosts>
         {(posts) => {
           const shown = posts.filter((post) => filter === 'all' || statusOf(post).id === filter);
-          if (!shown.length) return <div className="card empty"><p>No posts here yet.</p></div>;
-          return <div className="stack">{shown.map((post) => <PostCard key={post.id} post={post} />)}</div>;
+          if (!shown.length) return <Empty icon="posts"><p>No posts here yet.</p></Empty>;
+          return <PostList posts={shown} />;
         }}
       </WithPosts>
     </>

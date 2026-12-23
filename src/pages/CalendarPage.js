@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import Icon from '../components/Icon';
-import { PostCard, WithPosts } from '../components/ui';
+import { Empty, PostList, WithPosts } from '../components/ui';
 import { onDay, today } from '../posts';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -85,14 +85,12 @@ function CalendarPage() {
               <div className="section-head">
                 <h2>{selected.format('dddd D MMMM')}</h2>
                 {!selected.isBefore(now) && (
-                  <Link to={`/create?date=${selected.format('YYYY-MM-DD')}`}>Add post</Link>
+                  <Link to={`/create?date=${selected.format('YYYY-MM-DD')}`} className="with-icon"><Icon name="plus" />Add post</Link>
                 )}
               </div>
               {dayPosts.length ? (
-                <div className="stack">
-                  {dayPosts.map((post) => <PostCard key={post.id} post={post} showDate={false} />)}
-                </div>
-              ) : <div className="card empty"><p>No posts on this day.</p></div>}
+                <PostList posts={dayPosts} showDate={false} />
+              ) : <Empty icon="calendar"><p>No posts on this day.</p></Empty>}
             </>
           );
         }}

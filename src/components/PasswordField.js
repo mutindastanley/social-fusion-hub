@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
 
 function PasswordField({ value, onChange, autoComplete, hint }) {
   const [visible, setVisible] = useState(false);
@@ -17,11 +18,11 @@ function PasswordField({ value, onChange, autoComplete, hint }) {
         />
         <button
           type="button"
-          className="link"
+          className="icon-button"
           onClick={() => setVisible(!visible)}
           aria-label={visible ? 'Hide password' : 'Show password'}
         >
-          {visible ? 'Hide' : 'Show'}
+          <Icon name={visible ? 'eye-off' : 'eye'} />
         </button>
       </div>
       {hint && <small id="password-hint" className="muted">{hint}</small>}
