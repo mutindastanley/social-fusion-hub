@@ -2,13 +2,13 @@
 
 # Social Fusion Hub
 
-**One platform where local businesses reach university students, and students connect, share and stay in the loop.**
+**An early-stage platform being built to help local businesses reach university students, and students connect and share.**
 
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=node.js&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
-![Auth](https://img.shields.io/badge/Auth-JWT%20%2B%20OAuth-orange)
-![Status](https://img.shields.io/badge/status-in%20development-yellow)
+![Auth](https://img.shields.io/badge/Auth-JWT-orange)
+![Status](https://img.shields.io/badge/status-early%20prototype-yellow)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 </div>
@@ -17,35 +17,48 @@
 
 ## Overview
 
-Social Fusion Hub is a dual-purpose digital platform. Businesses use it to create and manage ad campaigns aimed at university students, and students use it to engage in academic and social activities.
+The goal of Social Fusion Hub is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
+
+**Current state:** this is an early prototype. Account sign-up and login work end to end. The publishing calendar and the video creation page are interface prototypes that do not save data yet. See [Project status](#project-status) for details.
 
 It's a full-stack app: a **React** frontend talking to a **Node.js / Express** API backed by **MongoDB**.
 
 ## Screenshots
 
-| Publish: channels and content calendar | Create: multi-channel video upload |
+| Publish: channels and content calendar | Create: video preview and channel picker |
 |---|---|
-| ![Publish page with channels and content calendar](docs/screenshots/publish.png) | ![Create page with video upload](docs/screenshots/create.png) |
+| ![Publish page with channels and content calendar](docs/screenshots/publish.png) | ![Create page with video selection](docs/screenshots/create.png) |
 
 <p align="center">
   <img src="docs/screenshots/login.png" alt="Login page" width="600">
   <br><em>Login</em>
 </p>
 
-## Features
+## Project status
 
-- **Account sign-up and login** with passwords hashed using bcrypt and sessions secured with JSON Web Tokens (JWT)
-- **Social login** with Facebook, Google, Twitter/X and LinkedIn via Passport.js (each provider switches on when its keys are set)
-- **Forgot password** and **create account** flows
-- **Multi-channel video uploads**: upload a video once and tag the social channels it should go to
-- **Content creation page** for building posts and campaigns
-- **Environment-based configuration**: no secrets in the code
+### Working
+
+- **Account sign-up and login**, with passwords hashed using bcrypt and a JSON Web Token (JWT) issued at login
+- **Environment-based configuration** for server secrets, with a template in `server/.env.example`
+
+### Partly built
+
+- **Video uploads**: the API can store a video and its channel tags. The Create page can preview a video and select channels, but its Post button is not connected to the API yet.
+- **Content calendar**: you can add events, but they are not saved and disappear on refresh.
+- **Social login**: the server has Passport.js routes for Facebook, Google, Twitter/X and LinkedIn, enabled when their keys are set. The app is not connected to them yet, and they do not create user accounts.
+- **Forgot password**: the page exists, but no reset email is sent.
+- **User profile and sign out**: the menu exists, but changes are not saved and sign out does not end the session.
+
+### Known limitations
+
+- The API does not check the login token yet, so the upload endpoint and app pages are not protected. Run this project locally only.
+- The frontend expects the API at `http://localhost:5000`.
 
 ## Tech stack
 
 | Layer | Tools |
 |---|---|
-| Frontend | React 18, React Router, Axios, React Big Calendar, Create React App (with CRACO) |
+| Frontend | React 18, React Router, Axios, React Big Calendar, Create React App |
 | Backend | Node.js, Express, Passport.js, Multer, express-session |
 | Database | MongoDB with Mongoose |
 | Security | bcrypt password hashing, JWT, environment variables via dotenv |
@@ -95,8 +108,8 @@ npm start
 |---|---|---|
 | POST | `/register` | Create an account (`username`, `password`) |
 | POST | `/login` | Log in and receive a JWT |
-| POST | `/api/upload` | Upload a video (`videoFile`) with `selectedChannels` |
-| GET | `/auth/{facebook,google,twitter,linkedin}` | Start social login |
+| POST | `/api/upload` | Store a video (`videoFile`) tagged with `selectedChannels`. Not used by the frontend yet |
+| GET | `/auth/{facebook,google,twitter,linkedin}` | Start social login. Available only for providers with keys set; not connected to the app yet |
 
 ## Project structure
 
@@ -108,8 +121,8 @@ social-fusion-hub/
 │   ├── Login.js         # Login page
 │   ├── CreateNewAcc.js  # Sign-up page
 │   ├── ForgotPassword.js
-│   ├── Homepage.js      # Main feed
-│   └── Create.js        # Content and campaign creation
+│   ├── Homepage.js      # Channels and content calendar
+│   └── Create.js        # Video preview and channel selection
 ├── server/
 │   ├── server.js        # Express API, auth and uploads
 │   └── .env.example     # Environment variable template
@@ -125,7 +138,13 @@ The UI started from wireframes for the key screens:
 
 ## Roadmap
 
+- [ ] Connect the Create page to the upload API
+- [ ] Require login for uploads and app pages
+- [ ] Save calendar events
+- [ ] Connect social login to user accounts
+- [ ] Send password reset emails
 - [ ] Publish uploaded videos directly to each selected channel
+- [ ] Business ad campaigns
 - [ ] Business dashboard for campaign performance
 - [ ] Student groups and event listings
 - [ ] Deploy a live demo
