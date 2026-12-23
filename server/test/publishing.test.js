@@ -337,6 +337,33 @@ test('if the server stops while sending, Facebook is not repeated and Instagram 
   assert.equal((await Post.findById(id)).deliveries[1].remoteId, undefined, 'the container ID is not the post ID');
 });
 
+test('an interrupted Instagram post gets its link back only when one post fits', async () => {
+  const cookie = await ready();
+  const at = (minutes) => new Date(Date.now() + minutes * MINUTE).toISOString().replace(/\.\d+Z$/, '+0000');
+  const item = (id, caption, minutes) => ({ id, caption, timestamp: at(minutes), permalink: `https://instagram.example/p/${id}` });
+  const mine = item('mine', 'Hello\nthere', 11);
+  const cases = [
+    [{ data: [item('other', 'Bye', 12), mine, item('older', 'Hello there', 1)] }, mine.permalink],
+    [{ data: [mine, item('twin', 'Hello there', 12)] }, undefined],
+    [{ data: [] }, undefined],
+    [refuse(2, 'Service busy'), undefined],
+  ];
+  for (const [answer, url] of cases) {
+    const id = await plan(cookie, { channels: '["instagram"]', caption: 'Hello\nthere' }, [await image()]);
+    await Post.updateOne({ _id: id }, {
+      status: 'publishing', 'deliveries.0.state': 'sending', 'deliveries.0.containerId': 'c1',
+    });
+    replies['GET c1'] = [{ status_code: 'PUBLISHED' }];
+    replies['GET 9/media'] = [answer];
+    calls = [];
+    await runAt(30);
+    const post = await read(cookie, id);
+    assert.equal(post.status, 'published');
+    assert.equal(post.results[0].url, url);
+    assert.equal(calls.filter(({ method }) => method === 'POST').length, 0, 'it is not sent again');
+  }
+});
+
 test('an answer without a post ID is never shown as published', async () => {
   const cookie = await ready();
   for (const answer of [{ httpStatus: 500 }, { success: false }]) {

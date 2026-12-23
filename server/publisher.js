@@ -57,6 +57,16 @@ module.exports = function createPublisher({ meta, secrets, uploadsDir, publicUrl
     return create({ media_type: 'CAROUSEL', children: children.join(','), caption });
   };
 
+  // Finds a post that went out just before the server stopped. Two posts can share a caption,
+  // so it only answers when a single post fits.
+  const findOnInstagram = async ({ post, caption, account, token }) => {
+    const plain = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const matches = (await meta.recentPosts(token, account.accountId)).filter((item) => (
+      plain(item.caption) === plain(caption) && new Date(item.timestamp) >= post.scheduledAt
+    ));
+    return matches.length === 1 ? { id: matches[0].id, url: matches[0].permalink } : {};
+  };
+
   const sendToInstagram = async (context) => {
     const { post, delivery, account, token, goPublic } = context;
     if (!publicUrl) {
@@ -67,8 +77,9 @@ module.exports = function createPublisher({ meta, secrets, uploadsDir, publicUrl
       await post.save();
     }
     const status = await meta.containerStatus(token, delivery.containerId);
-    // The last run published it but stopped before saving that, so the post's own ID and link are lost
-    if (status === 'PUBLISHED') return {};
+    // The last run published it but stopped before saving the post's own ID and link.
+    // The post is live, so it still counts as published when they can't be found.
+    if (status === 'PUBLISHED') return findOnInstagram(context).catch(() => ({}));
     if (status === 'ERROR' || status === 'EXPIRED') {
       delivery.containerId = undefined;
       throw new MetaError('permanent', 'Instagram couldn\'t use this image or video. Try a different file');

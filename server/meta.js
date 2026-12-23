@@ -144,6 +144,9 @@ module.exports = function createMeta({
       call('POST', `${accountId}/media_publish`, { token, params: { creation_id: id } })
     ),
     permalink: async (token, id) => (await call('GET', id, { token, params: { fields: 'permalink' } })).permalink,
+    recentPosts: async (token, accountId) => (
+      (await call('GET', `${accountId}/media`, { token, params: { fields: 'id,caption,permalink,timestamp', limit: 50 } })).data
+    ),
   };
 };
 
