@@ -175,3 +175,21 @@
 .post-button:hover {
   background-color: #2980B9;
 }
+
+.post-button:disabled {
+  background-color: #95A5A6;
+  cursor: not-allowed;
+}
+
+.create-container .upload-message,
+.create-container .upload-error {
+  margin-bottom: 20px;
+}
+
+.upload-message {
+  color: #1E8449;
+}
+
+.upload-error {
+  color: #C0392B;
+}

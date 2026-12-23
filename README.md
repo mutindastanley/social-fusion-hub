@@ -19,7 +19,7 @@
 
 The goal of Social Fusion Hub is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
 
-**Current state:** this is an early prototype. Account sign-up and login work end to end. The publishing calendar and the video creation page are interface prototypes that do not save data yet. See [Project status](#project-status) for details.
+**Current state:** this is an early prototype. Account sign-up and login work end to end. Logged-in users can also upload a video tagged with social channels, but it is not published to those channels yet. The publishing calendar is an interface prototype that does not save data. See [Project status](#project-status) for details.
 
 It's a full-stack app: a **React** frontend talking to a **Node.js / Express** API backed by **MongoDB**.
 
@@ -39,11 +39,12 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 ### Working
 
 - **Account sign-up and login**, with passwords hashed using bcrypt and a JSON Web Token (JWT) issued at login
+- **Video uploads**: preview a video, select channels, add a description and upload it. Requires login; videos up to 200 MB are stored on the server
 - **Environment-based configuration** for server secrets, with a template in `server/.env.example`
 
 ### Partly built
 
-- **Video uploads**: the API can store a video and its channel tags. The Create page can preview a video and select channels, but its Post button is not connected to the API yet.
+- **Publishing to channels**: uploads are tagged with the selected channels, but are not sent to them yet.
 - **Content calendar**: you can add events, but they are not saved and disappear on refresh.
 - **Social login**: the server has Passport.js routes for Facebook, Google, Twitter/X and LinkedIn, enabled when their keys are set. The app is not connected to them yet, and they do not create user accounts.
 - **Forgot password**: the page exists, but no reset email is sent.
@@ -51,7 +52,7 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 
 ### Known limitations
 
-- The API does not check the login token yet, so the upload endpoint and app pages are not protected. Run this project locally only.
+- Uploading requires login, but the app pages themselves can be opened without it. Run this project locally only.
 - The frontend expects the API at `http://localhost:5000`.
 
 ## Tech stack
@@ -108,7 +109,7 @@ npm start
 |---|---|---|
 | POST | `/register` | Create an account (`username`, `password`) |
 | POST | `/login` | Log in and receive a JWT |
-| POST | `/api/upload` | Store a video (`videoFile`) tagged with `selectedChannels`. Not used by the frontend yet |
+| POST | `/api/upload` | Upload a video (`videoFile`) with `selectedChannels` (JSON array) and an optional `description`. Requires an `Authorization: Bearer <token>` header |
 | GET | `/auth/{facebook,google,twitter,linkedin}` | Start social login. Available only for providers with keys set; not connected to the app yet |
 
 ## Project structure
@@ -122,7 +123,7 @@ social-fusion-hub/
 │   ├── CreateNewAcc.js  # Sign-up page
 │   ├── ForgotPassword.js
 │   ├── Homepage.js      # Channels and content calendar
-│   └── Create.js        # Video preview and channel selection
+│   └── Create.js        # Video upload and channel selection
 ├── server/
 │   ├── server.js        # Express API, auth and uploads
 │   └── .env.example     # Environment variable template
@@ -138,8 +139,9 @@ The UI started from wireframes for the key screens:
 
 ## Roadmap
 
-- [ ] Connect the Create page to the upload API
-- [ ] Require login for uploads and app pages
+- [x] Connect the Create page to the upload API
+- [x] Require login for uploads
+- [ ] Require login for app pages
 - [ ] Save calendar events
 - [ ] Connect social login to user accounts
 - [ ] Send password reset emails

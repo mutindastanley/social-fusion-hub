@@ -119,7 +119,9 @@ const User = mongoose.model('User', new mongoose.Schema({
 }));
 
 const UploadModel = mongoose.model('Upload', new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   channels: [String],
+  description: String,
   videoPath: String,
   uploadedAt: { type: Date, default: Date.now },
 }));
@@ -152,7 +154,23 @@ app.post('/login', async (req, res) => {
   }
 });
 
+// Rejects requests without a valid "Authorization: Bearer <token>" header
+const requireAuth = (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({ message: 'Please log in to continue' });
+  }
+  try {
+    req.userId = jwt.verify(token, JWT_SECRET).id;
+  } catch (error) {
+    return res.status(401).json({ message: 'Your session has expired. Please log in again' });
+  }
+  next();
+};
+
 // ---------- Video uploads ----------
+
+const MAX_VIDEO_MB = 200; // keep in sync with src/Create.js
 
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir);
@@ -162,23 +180,54 @@ const upload = multer({
     destination: (req, file, cb) => cb(null, uploadsDir),
     filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname)),
   }),
+  limits: { fileSize: MAX_VIDEO_MB * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('video/')) return cb(null, true);
+    cb(new Error('Only video files can be uploaded'));
+  },
 });
 
-app.post('/api/upload', upload.single('videoFile'), (req, res) => {
-  if (!req.file) return res.status(400).json('No video file uploaded');
+// Runs multer and turns its errors into JSON responses
+const receiveVideo = (req, res, next) => {
+  upload.single('videoFile')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ message: `Video is too large. The limit is ${MAX_VIDEO_MB} MB` });
+    }
+    res.status(400).json({ message: err.message });
+  });
+};
 
-  let selectedChannels = [];
+app.post('/api/upload', requireAuth, receiveVideo, async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'No video file uploaded' });
+
+  // Don't leave the video on disk if it can't be recorded
+  const reject = (status, message) => {
+    fs.unlink(req.file.path, () => res.status(status).json({ message }));
+  };
+
+  let selectedChannels;
   try {
-    const parsed = JSON.parse(req.body.selectedChannels || '[]');
-    selectedChannels = Array.isArray(parsed) ? parsed : parsed.selectedChannels || [];
-  } catch (e) {
-    return res.status(400).json('Invalid selectedChannels value');
+    selectedChannels = JSON.parse(req.body.selectedChannels || '[]');
+  } catch (error) {
+    return reject(400, 'Invalid selectedChannels value');
+  }
+  if (!Array.isArray(selectedChannels) || selectedChannels.length === 0) {
+    return reject(400, 'Select at least one channel');
   }
 
-  new UploadModel({ channels: selectedChannels, videoPath: req.file.path })
-    .save()
-    .then(() => res.status(200).json('Upload successful'))
-    .catch((err) => res.status(400).json('Error: ' + err));
+  try {
+    const saved = await UploadModel.create({
+      user: req.userId,
+      channels: selectedChannels,
+      description: req.body.description,
+      videoPath: req.file.path,
+    });
+    res.status(201).json({ message: 'Upload successful', id: saved._id });
+  } catch (error) {
+    console.error('Error saving upload:', error);
+    reject(500, 'Could not save the upload');
+  }
 });
 
 // ---------- Start ----------
