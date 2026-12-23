@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import Logo from '../components/Logo';
 import PasswordField from '../components/PasswordField';
 import { ErrorText } from '../components/ui';
 
@@ -28,7 +29,7 @@ function Login() {
   return (
     <main className="auth">
       <form className="auth-panel" onSubmit={handleSubmit}>
-        <span className="logo">Viquora</span>
+        <Logo />
         <h1>Hello again!</h1>
         <p className="muted">Log in to plan your next posts.</p>
         <ErrorText>{error}</ErrorText>

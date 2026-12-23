@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import Icon from './Icon';
+import Logo from './Logo';
 
 const links = [
   { to: '/home', label: 'Home', icon: 'home' },
@@ -14,7 +15,7 @@ function Layout() {
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
-        <span className="wordmark">Viquora</span>
+        <Logo className="wordmark" />
         {links.map(({ to, label, icon }) => (
           <NavLink key={to} to={to} className={`nav-link nav-${icon}`}>
             <span className="nav-icon"><Icon name={icon} /></span>

@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Logo from '../components/Logo';
 
 function ForgotPassword() {
   return (
     <main className="auth">
       <div className="auth-panel">
-        <span className="logo">Viquora</span>
+        <Logo />
         <h1>Forgot password?</h1>
         <p className="muted">
           Password reset by email isn't available yet. It's coming before the app opens to the public.

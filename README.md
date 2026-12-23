@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/logo.svg" alt="" width="80">
+
 # Viquora
 
 **An early-stage platform being built to help local businesses reach university students, and students connect and share.**
