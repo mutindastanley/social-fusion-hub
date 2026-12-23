@@ -36,6 +36,7 @@ It's a full-stack app: a **React** frontend talking to a **Node.js / Express** A
 ### Working
 
 - **Business accounts**: sign up, log in, sign out and edit the profile. App pages require login, and sessions are kept in a cookie that page scripts cannot read
+- **Styles**: choose Bright board, Night studio or Magazine in Profile. The choice is saved with the account
 - **Posts**: a caption, an optional caption per channel, up to 4 images or one video (200 MB each), saved as a draft or planned for a date and time
 - **Calendar**: week and month views, saved in the database and shown in the business's time zone
 - **Channels**: connect a Facebook Page and its linked Instagram account. Access tokens are stored encrypted

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import Icon from '../components/Icon';
-import { Empty, Notice, PostCard, WithPosts } from '../components/ui';
+import { Empty, Notice, PostList, WithPosts } from '../components/ui';
 import { statusOf, today, toZone, upcoming } from '../posts';
 
 function Home() {
@@ -43,7 +43,7 @@ function Home() {
                 <Link to="/calendar" className="with-icon">Open calendar<Icon name="right" /></Link>
               </div>
               {next.length ? (
-                <div className="stack">{next.slice(0, 5).map((post) => <PostCard key={post.id} post={post} />)}</div>
+                <PostList posts={next.slice(0, 5)} />
               ) : (
                 <Empty icon="calendar">
                   <p>Nothing planned yet.</p>

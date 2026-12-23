@@ -4,6 +4,7 @@ import moment from 'moment-timezone';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import Icon from '../components/Icon';
+import ThemePicker from '../components/ThemePicker';
 import { ErrorText } from '../components/ui';
 
 const zones = moment.tz.names();
@@ -71,6 +72,7 @@ function Profile() {
           {saved && <span className="success with-icon" role="status"><Icon name="check" />Saved</span>}
         </div>
       </form>
+      <ThemePicker />
       <Link to="/channels" className="card channel-row">
         <span className="with-icon"><Icon name="link" />Channels</span>
         <span className="muted with-icon">View<Icon name="right" /></span>

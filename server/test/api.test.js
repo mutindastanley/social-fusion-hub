@@ -148,6 +148,17 @@ test('profile changes are saved and checked', async () => {
   assert.equal((await call('PATCH', '/api/me', { cookie, body: { ...profile, timezone: 'Mars/Base' } })).status, 400);
 });
 
+test('a style can be chosen without changing the rest of the profile', async () => {
+  const { cookie, res } = await signUp();
+  assert.equal(res.data.user.theme, 'bright');
+  assert.equal((await call('PATCH', '/api/me', { cookie, body: { theme: 'night' } })).status, 200);
+  for (const theme of ['neon', '', null, ['night']]) {
+    assert.equal((await call('PATCH', '/api/me', { cookie, body: { theme } })).status, 400);
+  }
+  const { user } = (await call('GET', '/api/me', { cookie })).data;
+  assert.deepEqual(user, { ...res.data.user, theme: 'night' });
+});
+
 test('a draft can be saved incomplete, edited, planned and deleted', async () => {
   const { cookie } = await signUp();
   const start = files();

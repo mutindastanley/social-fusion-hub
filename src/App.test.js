@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { fromInput, onDay, statusOf, today, toInput, toZone } from './posts';
 
@@ -46,6 +46,32 @@ test('a business is warned when its posts may not be sent', async () => {
 test('a business is warned when its channels cannot be checked', async () => {
   open('/home', user, reply(500, { message: 'Broken' }));
   expect(await screen.findByText(/couldn't check your channels/)).toBeInTheDocument();
+});
+
+const openProfile = async (saveReply) => {
+  open('/profile', { ...user, theme: 'night' });
+  const magazine = await screen.findByLabelText('Magazine');
+  expect(document.documentElement.dataset.theme).toBe('night');
+  global.fetch.mockImplementation(() => saveReply);
+  fireEvent.click(magazine);
+  return magazine;
+};
+
+test('a business can switch style in its profile', async () => {
+  const magazine = await openProfile(reply(200, { user: { ...user, theme: 'magazine' } }));
+  expect(document.documentElement.dataset.theme).toBe('magazine');
+  expect(magazine).toBeChecked();
+  await waitFor(() => expect(global.fetch).toHaveBeenLastCalledWith(
+    '/api/me',
+    expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ theme: 'magazine' }) }),
+  ));
+});
+
+test('the style goes back when it cannot be saved', async () => {
+  await openProfile(reply(500, { message: 'Broken' }));
+  expect(await screen.findByText('Broken')).toBeInTheDocument();
+  expect(document.documentElement.dataset.theme).toBe('night');
+  expect(screen.getByLabelText('Night studio')).toBeChecked();
 });
 
 test('times are entered and shown in the business time zone', () => {

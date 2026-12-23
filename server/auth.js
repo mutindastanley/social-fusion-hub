@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
-const { Session, User } = require('./models');
+const { Session, THEMES, User } = require('./models');
 
 const COOKIE = 'sfh_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -30,6 +30,7 @@ const publicUser = (user) => ({
   businessName: user.businessName,
   contactEmail: user.contactEmail,
   timezone: user.timezone,
+  theme: user.theme,
 });
 
 module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 }) {
@@ -138,16 +139,20 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
   router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
 
   router.patch('/me', requireAuth, async (req, res, next) => {
-    const businessName = text(req.body.businessName);
-    const contactEmail = text(req.body.contactEmail);
-    const timezone = text(req.body.timezone);
+    // Details that are not sent stay the same
+    const details = { ...publicUser(req.user), ...req.body };
+    const businessName = text(details.businessName);
+    const contactEmail = text(details.contactEmail);
+    const timezone = text(details.timezone);
+    const { theme } = details;
     if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
     if (contactEmail && !isEmail(contactEmail)) {
       return res.status(400).json({ message: 'Enter a valid contact email' });
     }
     if (!isTimezone(timezone)) return res.status(400).json({ message: 'Choose a valid time zone' });
+    if (!THEMES.includes(theme)) return res.status(400).json({ message: 'Choose one of the available styles' });
     try {
-      Object.assign(req.user, { businessName, contactEmail, timezone });
+      Object.assign(req.user, { businessName, contactEmail, timezone, theme });
       await req.user.save();
       res.json({ user: publicUser(req.user) });
     } catch (error) {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
-import { Empty, PostCard, WithPosts } from '../components/ui';
+import { Empty, PostList, WithPosts } from '../components/ui';
 import { statusOf } from '../posts';
 
 const filters = [
@@ -37,7 +37,7 @@ function Posts() {
         {(posts) => {
           const shown = posts.filter((post) => filter === 'all' || statusOf(post).id === filter);
           if (!shown.length) return <Empty icon="posts"><p>No posts here yet.</p></Empty>;
-          return <div className="stack">{shown.map((post) => <PostCard key={post.id} post={post} />)}</div>;
+          return <PostList posts={shown} />;
         }}
       </WithPosts>
     </>

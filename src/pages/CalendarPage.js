@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import Icon from '../components/Icon';
-import { Empty, PostCard, WithPosts } from '../components/ui';
+import { Empty, PostList, WithPosts } from '../components/ui';
 import { onDay, today } from '../posts';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -89,9 +89,7 @@ function CalendarPage() {
                 )}
               </div>
               {dayPosts.length ? (
-                <div className="stack">
-                  {dayPosts.map((post) => <PostCard key={post.id} post={post} showDate={false} />)}
-                </div>
+                <PostList posts={dayPosts} showDate={false} />
               ) : <Empty icon="calendar"><p>No posts on this day.</p></Empty>}
             </>
           );

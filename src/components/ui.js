@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import allChannels, { availableChannels } from '../channels';
 import { statusOf, toZone } from '../posts';
+import { themeOf } from '../themes';
 import Icon from './Icon';
 
 const statusIcons = { draft: 'edit', planned: 'clock', publishing: 'send', published: 'check', failed: 'alert' };
@@ -95,6 +96,28 @@ export function PostCard({ post, showDate = true }) {
         <span className="tags"><ChannelTags ids={post.channels} /></span>
       </span>
     </Link>
+  );
+}
+
+// The bright style groups posts by channel, so a post for two channels shows in both columns
+export function PostList({ posts, showDate }) {
+  const { user } = useAuth();
+  const cards = (list) => list.map((post) => <PostCard key={post.id} post={post} showDate={showDate} />);
+  if (themeOf(user.theme).id !== 'bright') return <div className="post-list">{cards(posts)}</div>;
+
+  const columns = [
+    ...allChannels.map(({ id, name }) => ({ id, name, list: posts.filter(({ channels }) => channels.includes(id)) })),
+    { id: 'none', name: 'No channel yet', list: posts.filter(({ channels }) => !channels.length) },
+  ].filter(({ list }) => list.length);
+  return (
+    <div className="board">
+      {columns.map(({ id, name, list }) => (
+        <section key={id} className={`board-column channel-${id}`} aria-label={name}>
+          <strong className="with-icon"><Icon name={id === 'none' ? 'edit' : id} />{name}</strong>
+          {cards(list)}
+        </section>
+      ))}
+    </div>
   );
 }
 

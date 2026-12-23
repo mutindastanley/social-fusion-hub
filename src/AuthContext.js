@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, onSignedOut } from './api';
 import Icon from './components/Icon';
+import { applyTheme } from './themes';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -27,6 +28,10 @@ export function AuthProvider({ children }) {
     onSignedOut(() => setUser(null));
     load();
   }, [load]);
+
+  useLayoutEffect(() => {
+    if (user) applyTheme(user.theme);
+  }, [user]);
 
   const value = useMemo(() => ({
     user,
