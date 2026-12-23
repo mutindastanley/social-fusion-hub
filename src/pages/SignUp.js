@@ -29,7 +29,7 @@ function SignUp() {
   return (
     <main className="auth">
       <form className="auth-panel" onSubmit={handleSubmit}>
-        <span className="logo">Vocadra</span>
+        <span className="logo">Viquora</span>
         <h1>Create your account</h1>
         <p className="muted">For businesses. Student accounts are coming later.</p>
         <ErrorText>{error}</ErrorText>
