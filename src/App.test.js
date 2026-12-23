@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { fromInput, onDay, statusOf, today, toInput, toZone } from './posts';
 
@@ -72,6 +72,33 @@ test('the style goes back when it cannot be saved', async () => {
   expect(await screen.findByText('Broken')).toBeInTheDocument();
   expect(document.documentElement.dataset.theme).toBe('night');
   expect(screen.getByLabelText('Night studio')).toBeChecked();
+});
+
+test('an early failed save does not undo a later choice', async () => {
+  open('/profile', { ...user, theme: 'bright' });
+  const night = await screen.findByLabelText('Night studio');
+  const saves = [reply(500, { message: 'Broken' }), reply(200, {}), reply(200, {})];
+  global.fetch = jest.fn(() => saves.shift());
+  fireEvent.click(night);
+  fireEvent.click(screen.getByLabelText('Magazine'));
+  fireEvent.click(night);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+  await act(async () => {});
+  expect(document.documentElement.dataset.theme).toBe('night');
+  expect(screen.queryByText('Broken')).not.toBeInTheDocument();
+});
+
+test('a failed save goes back to the style the account has now', async () => {
+  open('/profile', { ...user, theme: 'night' });
+  const magazine = await screen.findByLabelText('Magazine');
+  // The style was changed on another device, and saving the profile brings that change here
+  global.fetch = jest.fn(() => reply(200, { user: { ...user, theme: 'bright' } }));
+  fireEvent.click(screen.getByText('Save changes'));
+  await waitFor(() => expect(document.documentElement.dataset.theme).toBe('bright'));
+  global.fetch = jest.fn(() => reply(500, { message: 'Broken' }));
+  fireEvent.click(magazine);
+  expect(await screen.findByText('Broken')).toBeInTheDocument();
+  expect(document.documentElement.dataset.theme).toBe('bright');
 });
 
 test('times are entered and shown in the business time zone', () => {

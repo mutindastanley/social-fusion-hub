@@ -7,8 +7,8 @@ import { ErrorText } from './ui';
 function ThemePicker() {
   const { user, setUser } = useAuth();
   const [error, setError] = useState('');
-  const saved = useRef(themeOf(user.theme).id);
-  const latest = useRef(saved.current);
+  const saved = useRef(''); // the style the account has while choices are being saved
+  const saving = useRef(0);
   // Saves run one after another, so quick changes can't finish in the wrong order
   const queue = useRef(Promise.resolve());
 
@@ -16,7 +16,8 @@ function ThemePicker() {
 
   // The new look shows at once, and goes back if it can't be saved
   const choose = (theme) => {
-    latest.current = theme;
+    if (!saving.current) saved.current = themeOf(user.theme).id;
+    saving.current += 1;
     setError('');
     show(theme);
     queue.current = queue.current.then(async () => {
@@ -24,11 +25,13 @@ function ThemePicker() {
         await api('PATCH', '/me', { theme });
         saved.current = theme;
       } catch (err) {
-        if (latest.current !== theme) return;
-        latest.current = saved.current;
-        show(saved.current);
-        setError(err.message);
+        // A later choice is still waiting to be saved, so that one decides
+        if (saving.current === 1) {
+          show(saved.current);
+          setError(err.message);
+        }
       }
+      saving.current -= 1;
     });
   };
 
