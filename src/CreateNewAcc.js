@@ -17,19 +17,17 @@ function CreateNewAccount() {
       return;
     }
     try {
-      console.log('Sending registration request:', { username, password });
       const response = await axios.post('http://localhost:5000/register', { username, password });
       setMessage(response.data.message || 'Registration successful');
       setError('');
     } catch (error) {
-      console.error('Error in registration request:', error);
+      // Log only the message: the full Axios error includes the submitted password
+      console.error('Registration error:', error.message);
       if (error.response) {
         setError(`Server error: ${error.response.data.message || error.response.status}`);
       } else if (error.request) {
-        console.error('Error request details:', error.request);
         setError('Network error: No response received from server');
       } else {
-        console.error('Error message:', error.message);
         setError(`Error: ${error.message}`);
       }
       setMessage('');
