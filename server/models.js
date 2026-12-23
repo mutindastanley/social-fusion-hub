@@ -9,6 +9,13 @@ const User = mongoose.model('User', new mongoose.Schema({
   timezone: { type: String, default: 'Africa/Nairobi' },
 }, { timestamps: true }));
 
+// One record per login. Deleting it ends that login, even if its cookie was copied.
+const Session = mongoose.model('Session', new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // MongoDB deletes the record once this time passes
+  expiresAt: { type: Date, required: true, expires: 0 },
+}));
+
 const Post = mongoose.model('Post', new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   // "planned" posts sit on the calendar. Nothing is sent until publishing is connected.
@@ -19,6 +26,7 @@ const Post = mongoose.model('Post', new mongoose.Schema({
   channelCaptions: { type: Map, of: String, default: {} },
   media: [{ _id: false, file: String, mime: String, name: String }],
   scheduledAt: Date,
-}, { timestamps: true }));
+  // Rejects a save if the post changed since it was read, so overlapping edits can't mix
+}, { timestamps: true, optimisticConcurrency: true }));
 
-module.exports = { User, Post };
+module.exports = { User, Session, Post };

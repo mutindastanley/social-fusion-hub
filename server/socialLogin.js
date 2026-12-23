@@ -80,6 +80,6 @@ module.exports = function addSocialLogin(app) {
       (req, res) => res.redirect('/'));
   }
 
-  passport.serializeUser((user, done) => done(null, user));
+  passport.serializeUser(({ provider, id }, done) => done(null, { provider, id }));
   passport.deserializeUser((obj, done) => done(null, obj));
 };

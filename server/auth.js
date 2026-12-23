@@ -2,11 +2,16 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
-const { User } = require('./models');
+const { Session, User } = require('./models');
 
 const COOKIE = 'sfh_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The length check comes first because the pattern is slow on very long text
+const isEmail = (value) => value.length <= 254 && EMAIL.test(value);
+
+// Compared when an email isn't registered, so both kinds of failed login take as long
+const NO_USER_HASH = bcrypt.hashSync('no such user', 10);
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -31,20 +36,26 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
   // Page scripts can't read this cookie, and other sites can't send it with a form post
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
 
-  const startSession = (res, user) => {
-    const token = jwt.sign({ id: user._id }, jwtSecret, { expiresIn: SESSION_MS / 1000 });
+  const startSession = async (res, user) => {
+    const session = await Session.create({ user: user._id, expiresAt: new Date(Date.now() + SESSION_MS) });
+    const token = jwt.sign({ sid: session._id }, jwtSecret, { expiresIn: SESSION_MS / 1000 });
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_MS });
   };
 
-  const requireAuth = async (req, res, next) => {
-    let id;
+  // The session id from a valid cookie, or null
+  const readSession = (req) => {
     try {
-      id = jwt.verify(req.cookies[COOKIE] || '', jwtSecret, { algorithms: ['HS256'] }).id;
+      return jwt.verify(req.cookies[COOKIE] || '', jwtSecret, { algorithms: ['HS256'] }).sid || null;
     } catch (error) {
-      return res.status(401).json({ message: 'Please log in to continue' });
+      return null;
     }
+  };
+
+  const requireAuth = async (req, res, next) => {
     try {
-      req.user = await User.findById(id);
+      const sid = readSession(req);
+      const session = sid && await Session.findById(sid).populate('user');
+      req.user = session && session.user;
     } catch (error) {
       return next(error);
     }
@@ -67,7 +78,7 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     const email = text(req.body.email).toLowerCase();
     const businessName = text(req.body.businessName);
     const { password } = req.body;
-    if (!EMAIL.test(email)) return res.status(400).json({ message: 'Enter a valid email address' });
+    if (!isEmail(email)) return res.status(400).json({ message: 'Enter a valid email address' });
     if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ message: 'Use a password with at least 8 characters' });
@@ -83,7 +94,7 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
         contactEmail: email,
         password: await bcrypt.hash(password, 10),
       });
-      startSession(res, user);
+      await startSession(res, user);
       res.status(201).json({ user: publicUser(user) });
     } catch (error) {
       if (error.code === 11000) {
@@ -98,19 +109,26 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     try {
       const user = await User.findOne({ email });
-      if (!user || !(await bcrypt.compare(password, user.password))) {
+      const matches = await bcrypt.compare(password, user ? user.password : NO_USER_HASH);
+      if (!user || !matches) {
         return res.status(400).json({ message: 'Wrong email or password' });
       }
-      startSession(res, user);
+      await startSession(res, user);
       res.json({ user: publicUser(user) });
     } catch (error) {
       next(error);
     }
   });
 
-  router.post('/auth/logout', (req, res) => {
-    res.clearCookie(COOKIE, cookieOptions);
-    res.json({ message: 'Signed out' });
+  router.post('/auth/logout', async (req, res, next) => {
+    try {
+      const sid = readSession(req);
+      if (sid) await Session.deleteOne({ _id: sid });
+      res.clearCookie(COOKIE, cookieOptions);
+      res.json({ message: 'Signed out' });
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
@@ -120,7 +138,7 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     const contactEmail = text(req.body.contactEmail);
     const timezone = text(req.body.timezone);
     if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
-    if (contactEmail && !EMAIL.test(contactEmail)) {
+    if (contactEmail && !isEmail(contactEmail)) {
       return res.status(400).json({ message: 'Enter a valid contact email' });
     }
     if (!isTimezone(timezone)) return res.status(400).json({ message: 'Choose a valid time zone' });

@@ -11,9 +11,12 @@ const MAX_FILE_MB = 200; // keep in sync with server/posts.js
 const INSTAGRAM_CAPTION_MAX = 2200; // keep in sync with server/posts.js
 const ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
 
+// Some browsers leave the type empty, so fall back to the file name
+const typeOf = (file) => (file.type || (/\.(mp4|m4v|mov|webm)$/i.test(file.name) ? 'video/' : 'image/')).split('/')[0];
+
 const checkFiles = (files) => {
   if (files.some((file) => file.size > MAX_FILE_MB * 1024 * 1024)) return `Files can be up to ${MAX_FILE_MB} MB`;
-  const hasVideo = files.some((file) => file.type.startsWith('video/'));
+  const hasVideo = files.some((file) => typeOf(file) === 'video');
   if (files.length > MAX_IMAGES || (hasVideo && files.length > 1)) {
     return `Add up to ${MAX_IMAGES} images or one video`;
   }
@@ -58,7 +61,7 @@ function PostEditor() {
 
   const previews = useMemo(() => files.map((file) => ({
     url: URL.createObjectURL(file),
-    type: file.type.split('/')[0],
+    type: typeOf(file),
     name: file.name,
   })), [files]);
   useEffect(() => () => previews.forEach(({ url }) => URL.revokeObjectURL(url)), [previews]);

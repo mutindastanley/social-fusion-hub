@@ -22,9 +22,8 @@ const detectType = (head) => {
   if (ascii(4, 8) === 'ftyp') {
     const brand = ascii(8, 12);
     if (brand === 'qt  ') return 'video/quicktime';
-    // HEIC and AVIF photos use the same container as MP4
-    if (/^(hei|hev|mif|msf|avi)/.test(brand)) return null;
-    return 'video/mp4';
+    // Photos such as HEIC use the same container, so accept only known video brands
+    if (/^(iso[m2-9]|mp4[12]|avc1|M4V |MSNV|mmp4|dash|3g[p2])/.test(brand)) return 'video/mp4';
   }
   return null;
 };
@@ -57,8 +56,9 @@ const publicPost = (post) => ({
 
 class BadRequest extends Error {}
 
-// Turns the form fields into post values, or throws BadRequest with a message for the user
-const parseFields = (body) => {
+// Turns the form fields into post values, or throws BadRequest with a message for the user.
+// Fields that were not sent keep the value the post already has.
+const parseFields = (body, post) => {
   const json = (value, fallback) => {
     try {
       return value === undefined ? fallback : JSON.parse(value);
@@ -67,13 +67,13 @@ const parseFields = (body) => {
     }
   };
 
-  const channels = json(body.channels, []);
+  const channels = json(body.channels, [...post.channels]);
   if (!Array.isArray(channels) || channels.some((c) => !CHANNELS.includes(c))) {
     throw new BadRequest('Choose from the available channels');
   }
 
-  const caption = typeof body.caption === 'string' ? body.caption : '';
-  const given = json(body.channelCaptions, {}) || {};
+  const caption = typeof body.caption === 'string' ? body.caption : post.caption;
+  const given = json(body.channelCaptions, Object.fromEntries(post.channelCaptions)) || {};
   const channelCaptions = {};
   CHANNELS.forEach((channel) => {
     if (typeof given[channel] === 'string' && given[channel].trim()) {
@@ -84,8 +84,8 @@ const parseFields = (body) => {
     throw new BadRequest(`Captions can be up to ${CAPTION_MAX} characters`);
   }
 
-  const status = body.status === 'planned' ? 'planned' : 'draft';
-  let scheduledAt;
+  const status = ['draft', 'planned'].includes(body.status) ? body.status : post.status;
+  let scheduledAt = body.scheduledAt === undefined ? post.scheduledAt : undefined;
   if (body.scheduledAt) {
     scheduledAt = new Date(body.scheduledAt);
     if (Number.isNaN(scheduledAt.getTime())) throw new BadRequest('Choose a valid date and time');
@@ -168,9 +168,9 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
   const save = async (req, res, next) => {
     const files = req.files || [];
     try {
-      const fields = parseFields(req.body);
-      const added = await describeFiles(files);
       const post = req.post || new Post({ user: req.user._id });
+      const fields = parseFields(req.body, post);
+      const added = await describeFiles(files);
       const replaceMedia = added.length > 0 || req.body.removeMedia === 'true';
       const oldFiles = replaceMedia ? post.media.map((item) => item.file) : [];
       const media = replaceMedia ? added : post.media;
@@ -184,6 +184,9 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
     } catch (error) {
       await removeFiles(files.map((file) => file.filename));
       if (error instanceof BadRequest) return res.status(400).json({ message: error.message });
+      if (['VersionError', 'DocumentNotFoundError'].includes(error.name)) {
+        return res.status(409).json({ message: 'This post was changed somewhere else. Reload it and try again' });
+      }
       next(error);
     }
   };
@@ -206,8 +209,8 @@ module.exports = function createPosts({ requireAuth, uploadsDir }) {
 
   router.delete('/posts/:id', findOwn, async (req, res, next) => {
     try {
-      await req.post.deleteOne();
-      await removeFiles(req.post.media.map((item) => item.file));
+      const deleted = await Post.findOneAndDelete({ _id: req.post._id });
+      if (deleted) await removeFiles(deleted.media.map((item) => item.file));
       res.json({ message: 'Post deleted' });
     } catch (error) {
       next(error);

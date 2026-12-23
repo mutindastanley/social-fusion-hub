@@ -7,13 +7,14 @@ const os = require('os');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const createApp = require('../app');
-const { Post, User } = require('../models');
+const { Post, Session, User } = require('../models');
 
 const DB = `sfh_test_${process.pid}`;
 const SECRET = 'test-only';
 const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfh-test-'));
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const MP4 = Buffer.from('000000186674797069736f6d00000000', 'hex');
+const JP2 = Buffer.from('00000014667479706a7032200000000000', 'hex');
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString();
 const files = () => fs.readdirSync(uploadsDir).length;
 
@@ -89,9 +90,11 @@ test('sign-up rejects duplicates and bad details with clear messages', async () 
   const duplicate = await call('POST', '/api/auth/register', { body: { ...good, email: email.toUpperCase() } });
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.data.message, 'That email is already registered');
-  for (const bad of [{ email: 'nope' }, { password: 'short' }, { businessName: ' ' }, { email: { $ne: null } }]) {
+  for (const bad of [{ email: 'nope' }, { password: 'short' }, { businessName: ' ' }, { email: { $ne: null } }, { email: `x@${'a.'.repeat(40000)} b` }]) {
+    const started = Date.now();
     const res = await call('POST', '/api/auth/register', { body: { ...good, ...bad } });
-    assert.equal(res.status, 400, JSON.stringify(bad));
+    assert.equal(res.status, 400, JSON.stringify(bad).slice(0, 80));
+    assert.ok(Date.now() - started < 1000, 'bad details are rejected quickly');
   }
 });
 
@@ -105,12 +108,14 @@ test('login checks the password and logout ends the session', async () => {
   assert.equal(ok.status, 200);
   const out = await call('POST', '/api/auth/logout', { cookie: ok.cookie });
   assert.equal(out.cookie, 'sfh_session=');
+  assert.equal((await call('GET', '/api/me', { cookie: ok.cookie })).status, 401, 'a copied cookie stops working');
 });
 
 test('missing, forged and expired sessions are rejected', async () => {
-  const user = await User.findOne();
-  const forged = jwt.sign({ id: user._id }, 'other-secret');
-  const expired = jwt.sign({ id: user._id }, SECRET, { expiresIn: -10 });
+  await signUp();
+  const { _id: sid } = await Session.findOne();
+  const forged = jwt.sign({ sid }, 'other-secret');
+  const expired = jwt.sign({ sid }, SECRET, { expiresIn: -10 });
   for (const token of ['', 'junk', forged, expired]) {
     for (const url of ['/api/me', '/api/posts']) {
       const res = await call('GET', url, { cookie: `sfh_session=${token}` });
@@ -162,7 +167,12 @@ test('a draft can be saved incomplete, edited, planned and deleted', async () =>
 
   const kept = await call('PATCH', url, { cookie, form: form({ ...fields, caption: 'Edited' }) });
   assert.equal(kept.data.post.media.length, 1);
-  await call('PATCH', url, { cookie, form: form(fields, [MP4]) });
+  const swapped = await call('PATCH', url, { cookie, form: form({}, [MP4]) });
+  assert.equal(swapped.data.post.caption, 'Edited', 'fields that are not sent stay the same');
+  assert.deepEqual(swapped.data.post.channels, fields.channels);
+  assert.equal(swapped.data.post.scheduledAt, fields.scheduledAt);
+  assert.equal(swapped.data.post.status, 'planned');
+  assert.equal(swapped.data.post.media[0].type, 'video');
   assert.equal(files(), start + 1, 'replaced media is deleted');
 
   assert.equal((await call('GET', '/api/posts', { cookie })).data.posts.length, 1);
@@ -184,6 +194,7 @@ test('posts that break a rule are rejected and leave no files behind', async () 
     [{ ...ok, channels: ['instagram'] }, [], /Instagram: add an image/],
     [{ ...ok, channels: ['instagram'], caption: 'x'.repeat(2201) }, [PNG], /2200/],
     [ok, [Buffer.from('<script>alert(1)</script>')], /JPG, PNG or WebP/],
+    [ok, [JP2], /JPG, PNG or WebP/],
     [ok, [PNG, MP4], /images or one video/],
     [ok, [PNG, PNG, PNG, PNG, PNG], /4 images/],
   ];
@@ -194,6 +205,18 @@ test('posts that break a rule are rejected and leave no files behind', async () 
   }
   assert.equal(files(), start);
   assert.equal((await call('GET', '/api/posts', { cookie })).data.posts.length, 0);
+});
+
+test('overlapping edits do not mix or leave files behind', async () => {
+  const { cookie } = await signUp();
+  const start = files();
+  const { data } = await call('POST', '/api/posts', { cookie, form: form({ caption: 'Start' }, [PNG]) });
+  const edits = await Promise.all([1, 2, 3, 4].map((n) => (
+    call('PATCH', `/api/posts/${data.post.id}`, { cookie, form: form({ caption: `Edit ${n}` }, [PNG]) })
+  )));
+  assert.ok(edits.some((res) => res.status === 200));
+  assert.ok(edits.every((res) => [200, 409].includes(res.status)));
+  assert.equal(files(), start + 1);
 });
 
 test('one business cannot see or change another business\'s posts', async () => {

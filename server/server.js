@@ -19,10 +19,6 @@ if (!JWT_SECRET || !SESSION_SECRET) {
   process.exit(1);
 }
 
-mongoose.connect(MONGODB_URI)
-  .then(() => console.log('Connected to MongoDB'))
-  .catch((err) => console.error('Error connecting to MongoDB:', err.message));
-
 const app = createApp({
   jwtSecret: JWT_SECRET,
   uploadsDir: path.join(__dirname, 'uploads'),
@@ -30,4 +26,13 @@ const app = createApp({
   setup: addSocialLogin,
 });
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// Mongoose doesn't retry a failed first connection, so stop instead of running without a database
+mongoose.connect(MONGODB_URI)
+  .then(() => {
+    console.log('Connected to MongoDB');
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  })
+  .catch((err) => {
+    console.error('Could not connect to MongoDB:', err.message);
+    process.exit(1);
+  });
