@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
 const sharp = require('sharp');
+const detectType = require('./fileType');
 const { Post } = require('./models');
 
 const CHANNELS = ['facebook', 'instagram']; // keep in sync with src/channels.js
@@ -13,21 +14,6 @@ const IMAGE_WIDTH_MAX = 1440; // the widest image Instagram accepts
 const CAPTION_MAX = 5000;
 const MAX_IMAGES = 4;
 const MAX_FILE_MB = 200; // keep in sync with src/pages/PostEditor.js
-
-// Identifies a file from its first bytes, because the type a browser sends can be faked
-const detectType = (head) => {
-  const ascii = (start, end) => head.toString('latin1', start, end);
-  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
-  if (ascii(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
-  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
-  if (ascii(4, 8) === 'ftyp') {
-    const brand = ascii(8, 12);
-    if (brand === 'qt  ') return 'video/quicktime';
-    // Photos such as HEIC use the same container, so accept only known video brands
-    if (/^(iso[m2-9]|mp4[12]|avc1|M4V |MSNV|mmp4|dash|3g[p2])/.test(brand)) return 'video/mp4';
-  }
-  return null;
-};
 
 const readType = async (file) => {
   const handle = await fs.promises.open(file, 'r');

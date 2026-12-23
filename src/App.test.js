@@ -117,6 +117,49 @@ test('a failed save goes back to the style the account has now', async () => {
   expect(document.documentElement.dataset.theme).toBe('bright');
 });
 
+test('a business can add and remove a profile picture', async () => {
+  open('/profile', user);
+  const input = await screen.findByLabelText('Upload profile picture');
+  fireEvent.change(screen.getByLabelText('Bio'), { target: { value: 'Not saved yet' } });
+  const file = new File(['x'], 'me.png', { type: 'image/png' });
+
+  global.fetch = jest.fn(() => reply(400, { message: 'Use a JPG, PNG or WebP image' }));
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(await screen.findByText('Use a JPG, PNG or WebP image')).toBeInTheDocument();
+
+  global.fetch = jest.fn(() => reply(200, { user: { ...user, picture: '/api/me/picture?v=1' } }));
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(await screen.findByAltText('Your profile')).toHaveAttribute('src', '/api/me/picture?v=1');
+  expect(global.fetch.mock.calls[0][1].body.get('picture').name).toBe('me.png');
+  expect(screen.queryByText('Use a JPG, PNG or WebP image')).not.toBeInTheDocument();
+
+  global.fetch = jest.fn(() => reply(200, { user: { ...user, picture: null } }));
+  fireEvent.click(await screen.findByText('Remove picture'));
+  await waitFor(() => expect(screen.queryByAltText('Your profile')).not.toBeInTheDocument());
+  expect(screen.getByLabelText('Bio')).toHaveValue('Not saved yet');
+});
+
+test('a picture that is too large is not sent', async () => {
+  open('/profile', user);
+  const input = await screen.findByLabelText('Upload profile picture');
+  const file = new File(['x'], 'me.png', { type: 'image/png' });
+  Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 });
+  global.fetch = jest.fn();
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(await screen.findByText('Pictures can be up to 10 MB')).toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('a business can save its bio', async () => {
+  open('/profile', user);
+  fireEvent.change(await screen.findByLabelText('Bio'), { target: { value: 'Fresh bread' } });
+  expect(screen.getByText(/11 of 160/)).toBeInTheDocument();
+  global.fetch = jest.fn(() => reply(200, { user: { ...user, bio: 'Fresh bread' } }));
+  fireEvent.click(screen.getByText('Save changes'));
+  expect(await screen.findByText('Saved')).toBeInTheDocument();
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body).bio).toBe('Fresh bread');
+});
+
 test('times are entered and shown in the business time zone', () => {
   const iso = fromInput('2030-01-15T01:00', 'Africa/Nairobi');
   expect(iso).toBe('2030-01-14T22:00:00.000Z');

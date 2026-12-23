@@ -7,12 +7,19 @@ const expiresAt = { type: Date, required: true, expires: 0 };
 // The looks a business can choose. Keep in sync with src/themes.js
 const THEMES = ['bright', 'night', 'magazine'];
 
+// Keep in sync with src/pages/Profile.js
+const BIO_MAX = 160;
+
 const User = mongoose.model('User', new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
   accountType: { type: String, enum: ['business', 'student'], default: 'business' },
   businessName: { type: String, required: true, trim: true },
   contactEmail: { type: String, trim: true, default: '' },
+  bio: { type: String, trim: true, default: '' },
+  // A small JPEG. Left out of normal reads, because the user is loaded on every request
+  picture: { type: Buffer, select: false },
+  pictureAt: Date,
   // Sign-up always sets this. The default only covers accounts made before it was saved
   timezone: { type: String, default: 'Africa/Nairobi' },
   theme: { type: String, enum: THEMES, default: THEMES[0] },
@@ -79,4 +86,4 @@ const postSchema = new mongoose.Schema({
 postSchema.index({ status: 1, nextRunAt: 1 });
 const Post = mongoose.model('Post', postSchema);
 
-module.exports = { THEMES, User, Session, Channel, PageChoice, Post };
+module.exports = { BIO_MAX, THEMES, User, Session, Channel, PageChoice, Post };

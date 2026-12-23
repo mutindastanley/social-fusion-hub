@@ -2,7 +2,8 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
-const { Session, THEMES, User } = require('./models');
+const { BIO_MAX, Session, THEMES, User } = require('./models');
+const createPicture = require('./picture');
 
 const COOKIE = 'sfh_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -29,6 +30,9 @@ const publicUser = (user) => ({
   accountType: user.accountType,
   businessName: user.businessName,
   contactEmail: user.contactEmail,
+  bio: user.bio,
+  // The time makes browsers load a new picture instead of showing the old one
+  picture: user.pictureAt ? `/api/me/picture?v=${user.pictureAt.getTime()}` : null,
   timezone: user.timezone,
   theme: user.theme,
 });
@@ -146,22 +150,26 @@ module.exports = function createAuth({ jwtSecret, secureCookies, authLimit = 20 
     const details = { ...publicUser(req.user), ...req.body };
     const businessName = text(details.businessName);
     const contactEmail = text(details.contactEmail);
+    const bio = text(details.bio);
     const timezone = text(details.timezone);
     const { theme } = details;
     if (!businessName) return res.status(400).json({ message: 'Enter your business name' });
     if (contactEmail && !isEmail(contactEmail)) {
       return res.status(400).json({ message: 'Enter a valid contact email' });
     }
+    if (bio.length > BIO_MAX) return res.status(400).json({ message: `Your bio can be up to ${BIO_MAX} characters` });
     if (!isTimezone(timezone)) return res.status(400).json({ message: 'Choose a valid time zone' });
     if (!THEMES.includes(theme)) return res.status(400).json({ message: 'Choose one of the available styles' });
     try {
-      Object.assign(req.user, { businessName, contactEmail, timezone, theme });
+      Object.assign(req.user, { businessName, contactEmail, bio, timezone, theme });
       await req.user.save();
       res.json({ user: publicUser(req.user) });
     } catch (error) {
       next(error);
     }
   });
+
+  router.use(createPicture({ requireAuth, publicUser }));
 
   return { router, readUser, requireAuth };
 };
