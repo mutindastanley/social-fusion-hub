@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import moment from 'moment-timezone';
 import App from './App';
 import { fromInput, onDay, statusOf, today, toInput, toZone } from './posts';
 
@@ -27,6 +28,21 @@ test('app pages send a logged-out visitor to login', async () => {
   open('/calendar');
   expect(await screen.findByText('Hello again!')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/login');
+});
+
+test('sign-up sends the time zone of the device', async () => {
+  const guess = jest.spyOn(moment.tz, 'guess').mockReturnValue('America/New_York');
+  open('/signup');
+  fireEvent.change(await screen.findByLabelText('Business name'), { target: { value: 'Test Shop' } });
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'a@example.com' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long-enough' } });
+  global.fetch.mockImplementation(() => reply(400, { message: 'Stop here' }));
+  fireEvent.click(screen.getByText('Create account'));
+  expect(await screen.findByText('Stop here')).toBeInTheDocument();
+  const [url, options] = global.fetch.mock.calls[global.fetch.mock.calls.length - 1];
+  expect(url).toBe('/api/auth/register');
+  expect(JSON.parse(options.body).timezone).toBe('America/New_York');
+  guess.mockRestore();
 });
 
 test('a logged-in business goes straight to its home page', async () => {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import moment from 'moment-timezone';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import PasswordField from '../components/PasswordField';
@@ -19,7 +20,8 @@ function SignUp() {
     setBusy(true);
     setError('');
     try {
-      setUser((await api('POST', '/auth/register', { businessName, email, password })).user);
+      const timezone = moment.tz.guess();
+      setUser((await api('POST', '/auth/register', { businessName, email, password, timezone })).user);
     } catch (err) {
       setError(err.message);
       setBusy(false);
