@@ -24,22 +24,25 @@ export function useChannels() {
 
 // Warns about channels that can't receive posts: the ones given, or all of them
 export function Notice({ ids }) {
-  const { info } = useChannels();
+  const { info, error } = useChannels();
+  if (error) {
+    return <p className="notice">We couldn't check your channels, so your posts may not be sent. Reload the page to check again.</p>;
+  }
   if (!info) return null;
   const works = (id) => info.connected.some((item) => item.id === id && !item.needsReconnect);
   const missing = availableChannels.filter(({ id }) => (!ids || ids.includes(id)) && !works(id));
-  if (missing.length) {
-    return (
-      <p className="notice">
-        <strong>Not connected: {missing.map(({ name }) => name).join(' and ')}.</strong> You can plan posts, but they
-        won't be sent there until you connect. <Link to="/channels">Open channels</Link>
-      </p>
-    );
-  }
-  if (!info.canReachMedia && (!ids || ids.includes('instagram'))) {
-    return <p className="notice">Instagram posts can only be sent once the app is online.</p>;
-  }
-  return null;
+  const offline = !info.canReachMedia && (!ids || ids.includes('instagram'));
+  return (
+    <>
+      {missing.length > 0 && (
+        <p className="notice">
+          <strong>Not connected: {missing.map(({ name }) => name).join(' and ')}.</strong> You can plan posts, but they
+          won't be sent there until you connect. <Link to="/channels">Open channels</Link>
+        </p>
+      )}
+      {offline && <p className="notice">Instagram posts can only be sent once the app is online.</p>}
+    </>
+  );
 }
 
 export function ErrorText({ children }) {

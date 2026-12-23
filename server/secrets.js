@@ -23,6 +23,15 @@ module.exports = function createSecrets(secret) {
     return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
   };
 
+  const canDecrypt = (value) => {
+    try {
+      decrypt(value);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  };
+
   const sign = (file, expires) => (
     crypto.createHmac('sha256', linkKey).update(`${file}:${expires}`).digest('hex')
   );
@@ -40,5 +49,5 @@ module.exports = function createSecrets(secret) {
       && crypto.timingSafeEqual(given, expected);
   };
 
-  return { encrypt, decrypt, mediaPath, isValidLink };
+  return { encrypt, decrypt, canDecrypt, mediaPath, isValidLink };
 };

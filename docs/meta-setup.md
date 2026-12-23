@@ -60,4 +60,4 @@ If the host puts the app to sleep when it is idle, have a free monitor open `/ap
 - If Meta is busy, it tries again after 1, 5 and 15 minutes, then shows the reason.
 - If the server was off for more than an hour after the planned time, the post is not sent late. It is marked "Not sent".
 - If Facebook's answer is lost, the post is not sent again automatically, because it may already be live.
-- Changing `JWT_SECRET` signs everyone out and disconnects their channels.
+- Changing `JWT_SECRET` signs everyone out, and every business has to connect its channels again.

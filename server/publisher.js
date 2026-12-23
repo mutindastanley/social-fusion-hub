@@ -67,8 +67,8 @@ module.exports = function createPublisher({ meta, secrets, uploadsDir, publicUrl
       await post.save();
     }
     const status = await meta.containerStatus(token, delivery.containerId);
-    // The last run published it but stopped before saving that
-    if (status === 'PUBLISHED') return { id: delivery.containerId };
+    // The last run published it but stopped before saving that, so the post's own ID and link are lost
+    if (status === 'PUBLISHED') return {};
     if (status === 'ERROR' || status === 'EXPIRED') {
       delivery.containerId = undefined;
       throw new MetaError('permanent', 'Instagram couldn\'t use this image or video. Try a different file');
@@ -114,6 +114,7 @@ module.exports = function createPublisher({ meta, secrets, uploadsDir, publicUrl
     };
 
     try {
+      if (!secrets.canDecrypt(account.token)) throw new MetaError('reconnect', 'The saved login can\'t be read');
       const context = {
         post,
         delivery,

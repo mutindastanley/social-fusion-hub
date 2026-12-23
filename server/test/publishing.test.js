@@ -64,8 +64,9 @@ const startMeta = () => new Promise((resolve) => {
     const reply = metaReply(req.method, route, fields);
     if (reply === 'hang up') return req.socket.destroy();
     res.setHeader('Content-Type', 'application/json');
-    res.statusCode = reply.error ? 400 : 200;
-    res.end(JSON.stringify(reply));
+    const { httpStatus = reply.error ? 400 : 200, ...data } = reply;
+    res.statusCode = httpStatus;
+    res.end(JSON.stringify(data));
   }).listen(0, '127.0.0.1', () => resolve(s));
 });
 
@@ -333,6 +334,32 @@ test('if the server stops while sending, Facebook is not repeated and Instagram 
   const post = await read(cookie, id);
   assert.deepEqual(post.results.map(({ state }) => state), ['failed', 'published']);
   assert.equal(calls.filter(({ method }) => method === 'POST').length, 0);
+  assert.equal((await Post.findById(id)).deliveries[1].remoteId, undefined, 'the container ID is not the post ID');
+});
+
+test('an answer without a post ID is never shown as published', async () => {
+  const cookie = await ready();
+  for (const answer of [{ httpStatus: 500 }, { success: false }]) {
+    calls = [];
+    const id = await plan(cookie);
+    replies['POST 1/feed'] = [answer];
+    await runAt(11);
+    await runAt(20);
+    assert.equal(sent('1/feed').length, 1);
+    assert.match((await read(cookie, id)).results[0].error, /couldn't confirm/);
+  }
+});
+
+test('a saved login that can no longer be read asks the business to connect again', async () => {
+  const cookie = await ready();
+  const id = await plan(cookie);
+  const { user } = await Post.findById(id);
+  await Channel.updateMany({ user }, { token: createSecrets('changed').encrypt('token-1') });
+  const { data } = await call('GET', '/api/channels', { cookie });
+  assert.ok(data.connected.length === 2 && data.connected.every(({ needsReconnect }) => needsReconnect));
+  await runAt(11);
+  assert.match((await read(cookie, id)).results[0].error, /connected again/);
+  assert.equal(calls.length, 0);
 });
 
 test('an ended Facebook login asks the business to connect again', async () => {

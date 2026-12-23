@@ -61,14 +61,19 @@ module.exports = function createMeta({
     }
 
     let data;
+    let response;
     try {
-      const response = await fetch(url, { method, body, signal: AbortSignal.timeout(file ? UPLOAD_MS : CALL_MS) });
+      response = await fetch(url, { method, body, signal: AbortSignal.timeout(file ? UPLOAD_MS : CALL_MS) });
       data = await response.json();
     } catch (error) {
       throw new MetaError('unknown', 'Facebook didn\'t respond');
     }
-    if (data.error) {
+    if (data && data.error) {
       throw new MetaError(kindOf(data.error), data.error.error_user_msg || data.error.message || 'Facebook refused the request');
+    }
+    // Everything we send creates something, so an answer without an ID is not a success
+    if (!response.ok || !data || (method === 'POST' && !data.id)) {
+      throw new MetaError('unknown', 'Facebook gave an answer we couldn\'t read');
     }
     return data;
   };

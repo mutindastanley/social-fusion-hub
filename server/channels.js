@@ -32,7 +32,12 @@ module.exports = function createChannels({ auth, meta, secrets, jwtSecret, apiUr
       res.json({
         available: meta.configured,
         canReachMedia,
-        connected: connected.map(({ channel, name, needsReconnect }) => ({ id: channel, name, needsReconnect })),
+        connected: connected.map(({ channel, name, needsReconnect, token }) => ({
+          id: channel,
+          name,
+          // A saved login can't be read any more once JWT_SECRET changes
+          needsReconnect: needsReconnect || !secrets.canDecrypt(token),
+        })),
         pages: choice ? choice.pages.map(({ pageId, name, instagramName }) => ({
           id: pageId, name, instagram: instagramName || null,
         })) : [],
