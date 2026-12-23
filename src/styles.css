@@ -129,7 +129,7 @@ details .field { margin-top: 12px; }
 }
 .auth { background: var(--card); }
 .auth-panel { display: flex; flex-direction: column; gap: 18px; max-width: 380px; width: 100%; }
-.logo { align-self: center; border-radius: var(--radius);height: auto; max-height: 96px; max-width: 160px; object-fit: contain; }
+.logo { align-self: center; color: var(--indigo); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
 .auth-panel h1, .auth-panel > .muted, .auth-foot { text-align: center; }
 
 /* App frame: tab bar on phones, side menu on wider screens */

@@ -28,7 +28,7 @@ function Login() {
   return (
     <main className="auth">
       <form className="auth-panel" onSubmit={handleSubmit}>
-        <img src="/logo.png" alt="Social Fusion Hub" className="logo" />
+        <span className="logo">Vocadra</span>
         <h1>Hello again!</h1>
         <p className="muted">Log in to plan your next posts.</p>
         <ErrorText>{error}</ErrorText>
