@@ -21,7 +21,7 @@ const open = (path, me, channelsReply = reply(200, channels)) => {
 test('a logged-out visitor sees the welcome page', async () => {
   open('/');
   expect(await screen.findByText('Get started')).toBeInTheDocument();
-  expect(screen.getByText('Viquora')).toBeInTheDocument();
+  expect(screen.getByText('Velquista')).toBeInTheDocument();
 });
 
 test('app pages send a logged-out visitor to login', async () => {

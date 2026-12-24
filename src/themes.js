@@ -6,7 +6,7 @@ const themes = [
   { id: 'magazine', name: 'Magazine', text: 'Black and white, with elegant headings and simple lists', bar: '#ffffff' },
 ];
 
-const KEY = 'viquora-theme';
+const KEY = 'velquista-theme';
 
 export const themeOf = (id) => themes.find((theme) => theme.id === id) || themes[0];
 
