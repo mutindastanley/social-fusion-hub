@@ -5,7 +5,7 @@ function Logo({ className = 'logo' }) {
   return (
     <span className={className}>
       <img src={`${process.env.PUBLIC_URL}/logo.svg`} alt="" />
-      Viquora
+      Velquista
     </span>
   );
 }

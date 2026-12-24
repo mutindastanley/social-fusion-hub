@@ -2,7 +2,7 @@
 
 <img src="public/logo.svg" alt="" width="80">
 
-# Viquora
+# Velquista
 
 **An early-stage platform being built to help local businesses reach university students, and students connect and share.**
 
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The goal of Viquora is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
+The goal of Velquista is a dual-purpose platform: businesses create and manage ad campaigns aimed at university students, and students use it for academic and social activities.
 
 **Current state:** businesses can create an account, write posts with images or a video, and plan them on a saved calendar. The app can send them to a Facebook Page and Instagram, but this has only been tested against a stand-in for Meta, not with real accounts. Student features come in a later release. See [Project status](#project-status) for details.
 
